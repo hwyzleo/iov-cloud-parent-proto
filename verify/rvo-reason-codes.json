@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "cr": "PAR-PROTO-DSN-CR-012",
+  "registry": "vehicle.rvo.v1 uint32 reason_code",
+  "note": "Producers use this closed set. Consumers MUST keep out-of-registry numbers verbatim and MUST NOT infer meaning from code ranges or normalize them to 0.",
+  "reason_codes": [
+    {"code": 0, "symbol": "OK"},
+    {"code": 1004, "symbol": "INVALID_PARAMETER"},
+    {"code": 2002, "symbol": "OPERATION_EXPIRED"},
+    {"code": 2003, "symbol": "IDEMPOTENCY_CONFLICT"},
+    {"code": 3001, "symbol": "UNSUPPORTED_OPERATION_TYPE"},
+    {"code": 3002, "symbol": "UNSUPPORTED_TARGET"},
+    {"code": 3003, "symbol": "CAPABILITY_MISMATCH"},
+    {"code": 4001, "symbol": "ECU_DENIED_SPEED"},
+    {"code": 4002, "symbol": "ECU_DENIED_GEAR"},
+    {"code": 4003, "symbol": "ECU_DENIED_POWER_MODE"},
+    {"code": 4004, "symbol": "ECU_DENIED_CHILD_LOCK"},
+    {"code": 5001, "symbol": "CONTROLLER_BUSY"},
+    {"code": 5002, "symbol": "EXEC_FAILED"},
+    {"code": 5003, "symbol": "INCAR_LINK_UNAVAILABLE"},
+    {"code": 5004, "symbol": "CONTROLLER_SLEEPING"},
+    {"code": 9001, "symbol": "CONTRACT_VIOLATION"},
+    {"code": 9002, "symbol": "RESULT_UNKNOWN"},
+    {"code": 9003, "symbol": "INTERNAL_ERROR"}
+  ]
+}

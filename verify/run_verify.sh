@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# run_verify.sh — PAR-PROTO-DSN-CR-002..011 verification harness
+# run_verify.sh — PAR-PROTO-DSN-CR-002..012 verification harness
 #
 # Reproduces the release gates runnable here:
 #   1. Maven reactor build (Java generation)            — gate 5 (Java)
@@ -48,6 +48,15 @@
 #        second unique key, current/late, byte monotonicity, scoped/expiring grants,
 #        object boundary, completion boundary, sampling, time, unknown enum, and the
 #        machine-readable 20-reason deny registry)       - CR-011 §6/§11
+#  25. CR-012 RVO contract (package/Java options/field numbers/types/presence/enums,
+#        common Envelope boundary, RVO PayloadType+direction registry, reason_code
+#        registry)                                       - CR-012 §4/§6/§7.2, §15.4
+#  26. CR-012 RVO golden producer + manifest hash (five payloads, wire compatibility,
+#        optional tri-state, Envelope empty device_id + VAGW rewrite pair) and
+#        pre-CR-012 golden byte zero-change                - CR-012 §7.1, §15.4
+#  27. CR-012 RVO integration reference model (TSP->VAGW->TBOX downlink, device_id
+#        single-field rewrite, uplink byte-for-byte relay, payload fail-closed subset,
+#        out-of-registry reason_code preservation)         - CR-012 §5/§7.1, §15.2
 #   (buf breaking runs in CI against the previous release tag — first release
 #    establishes an empty baseline and is documented in provenance.)
 #
@@ -59,14 +68,14 @@ ROOT=$(pwd)
 PB_JAR="${HOME}/.m2/repository/com/google/protobuf/protobuf-java/3.25.5/protobuf-java-3.25.5.jar"
 FAILURES=0
 
-step()  { echo; echo "━━━ [$1/24] $2 ━━━"; }
+step()  { echo; echo "━━━ [$1/27] $2 ━━━"; }
 fail()  { echo "  ✗ $1"; FAILURES=$((FAILURES+1)); }
 pass()  { echo "  ✓ $1"; }
 
 # ---- 1. Maven reactor build (Java generation) ------------------------------
 step 1 "Maven reactor build (Java generation)"
 if mvn -q clean install -DskipTests >/dev/null 2>&1; then
-  pass "mvn clean install (proto-vmd, proto-vehicle-common, proto-fota, proto-vagw)"
+  pass "mvn clean install (proto-vmd, common, fota, vagw, keyprov, rvo)"
 else
   fail "mvn clean install"
 fi
@@ -80,10 +89,11 @@ if command -v buf >/dev/null 2>&1; then
   if buf lint iov-cloud-proto-vehicle-common/src/main/proto >/dev/null 2>&1 \
      && buf lint iov-cloud-proto-fota/src/main/proto >/dev/null 2>&1 \
      && buf lint iov-cloud-proto-vagw/src/main/proto >/dev/null 2>&1 \
-     && buf lint iov-cloud-proto-keyprov/src/main/proto >/dev/null 2>&1; then
-    pass "buf lint common + fota + vagw + keyprov"
+     && buf lint iov-cloud-proto-keyprov/src/main/proto >/dev/null 2>&1 \
+     && buf lint iov-cloud-proto-rvo/src/main/proto >/dev/null 2>&1; then
+    pass "buf lint common + fota + vagw + keyprov + rvo"
   else
-    fail "buf lint common + fota + vagw + keyprov"
+    fail "buf lint common + fota + vagw + keyprov + rvo"
   fi
 else
   echo "  (buf not installed — gate enforced in CI)"
@@ -158,6 +168,17 @@ grep -q "e59777fba3e7b61bc1f9eda44eba369914388f7cee433ab741412a27a409477d" /tmp/
 # CR-011: stable deny_reason registry (20 entries; Java/C++ constant-generation input)
 shasum -a 256 verify/download-deny-reasons.json >> /tmp/cr011_checksums.txt
 grep -q "b5146258243bfd820ba2c1355b9bfe2c323ed83f044eb49643284f48800c125e" /tmp/cr011_checksums.txt && pass "download-deny-reasons.json sha256 matches cr011_extension" || fail "download-deny-reasons.json sha256 mismatch"
+# CR-012: RVO source + descriptor + golden manifest + reason-code registry.
+shasum -a 256 \
+  iov-cloud-proto-rvo/src/main/proto/vehicle/rvo/v1/rvo.proto \
+  descriptors/vehicle-rvo-v1.pb \
+  verify/golden/manifest-cr012.json \
+  verify/rvo-reason-codes.json \
+  > /tmp/cr012_checksums.txt
+grep -q "b8ad8dea5af77824ba41dd99057336ac55e9dfce5ad11122aed9e8a08da0c8f0" /tmp/cr012_checksums.txt && pass "rvo.proto sha256 matches rvo_artifact" || fail "rvo.proto sha256 mismatch"
+grep -q "caad7f04b0235502f4b435d163664492339544d3d1428a4979919a55e602f350" /tmp/cr012_checksums.txt && pass "vehicle-rvo-v1.pb sha256 matches rvo_artifact" || fail "vehicle-rvo-v1.pb sha256 mismatch"
+grep -q "3bdd9a1e009d92cf16093d0c3297bf9603304098bf86f328e0d3e78abe7cf754" /tmp/cr012_checksums.txt && pass "manifest-cr012.json sha256 matches cr012_extension" || fail "manifest-cr012.json sha256 mismatch"
+grep -q "314d8c7ca685d0f318899a0fa029eaec81fd7e818e385aa560c5908f821eb27f" /tmp/cr012_checksums.txt && pass "rvo-reason-codes.json sha256 matches cr012_extension" || fail "rvo-reason-codes.json sha256 mismatch"
 # ---- CR-003: vagw source + descriptor (cloud_artifacts section) -----------
 shasum -a 256 \
   iov-cloud-proto-vagw/src/main/proto/vagw/v1/delivery.proto \
@@ -199,6 +220,9 @@ if [ -x "$PROTOC" ]; then
   "$PROTOC" -I iov-cloud-proto-keyprov/src/main/proto \
     --descriptor_set_out=/tmp/keyprov-regenerated.pb --include_imports \
     security/keyprov/v1/key_provisioning.proto
+  "$PROTOC" -I iov-cloud-proto-rvo/src/main/proto \
+    --descriptor_set_out=/tmp/rvo-regenerated.pb --include_imports \
+    vehicle/rvo/v1/rvo.proto
   if cmp -s /tmp/common-regenerated.pb descriptors/vehicle-common-v1.pb; then
     pass "common descriptor deterministic"
   else
@@ -219,6 +243,11 @@ if [ -x "$PROTOC" ]; then
   else
     fail "keyprov descriptor non-deterministic"
   fi
+  if cmp -s /tmp/rvo-regenerated.pb descriptors/vehicle-rvo-v1.pb; then
+    pass "rvo descriptor deterministic"
+  else
+    fail "rvo descriptor non-deterministic"
+  fi
 else
   echo "  (pinned protoc 3.25.5 not cached — run 'mvn compile' first)"
 fi
@@ -229,7 +258,8 @@ if [ -f "$PB_JAR" ]; then
   mkdir -p verify/out
   javac -cp "$PB_JAR" -d verify/out verify/PayloadTypeCheck.java
   java -cp "$PB_JAR:verify/out" PayloadTypeCheck provenance/vehicle-proto-baseline.yaml \
-    descriptors/vehicle-common-v1.pb descriptors/vehicle-fota-v1.pb descriptors/security-keyprov-v1.pb
+    descriptors/vehicle-common-v1.pb descriptors/vehicle-fota-v1.pb \
+    descriptors/security-keyprov-v1.pb descriptors/vehicle-rvo-v1.pb
 else
   echo "  (protobuf-java not in ~/.m2 — run 'mvn install' first)"
 fi
@@ -307,10 +337,10 @@ fi
 # VAGW dependency tree: proto-vagw must NOT depend on proto-fota / proto-vmd
 # (design §2/§10.1.5: VAGW 对 FOTA 只解析 common Envelope metadata 并原样转发
 # payload bytes，不得引入 proto-fota 或解析 EcuVersion/SoftwareUnitVersion)
-if grep -qE "proto-(fota|vmd)" iov-cloud-proto-vagw/pom.xml 2>/dev/null; then
-  fail "VAGW pom must not depend on proto-fota/proto-vmd"
+if grep -qE "proto-(fota|vmd|rvo)" iov-cloud-proto-vagw/pom.xml 2>/dev/null; then
+  fail "VAGW pom must not depend on proto-fota/proto-vmd/proto-rvo"
 else
-  pass "VAGW dependency tree clean (no proto-fota/proto-vmd)"
+  pass "VAGW dependency tree clean (no proto-fota/proto-vmd/proto-rvo)"
 fi
 # raw Envelope bytes unchanged (design §10.1.5): golden hashes match manifest
 shasum -a 256 verify/golden/expected/envelope_taskcheck.bin \
@@ -585,6 +615,81 @@ if [ -f "$PB_JAR" ]; then
     pass "CR-011 acceptance model verified (high-bit legality/grant/second-key/20-reason registry)"
   else
     fail "CR-011 acceptance reference model diverged"
+  fi
+else
+  echo "  (protobuf-java not in ~/.m2 — run 'mvn install' first)"
+fi
+
+# ---- 25. CR-012 RVO contract (descriptor + registry + reason codes) ------
+step 25 "CR-012 RVO contract (package/options/fields/enums/registry/reason codes)"
+if [ -f "$PB_JAR" ]; then
+  mkdir -p verify/out
+  javac -cp "$PB_JAR" -d verify/out verify/RvoReasonCodes.java verify/RvoContractCheck.java
+  if java -cp "$PB_JAR:verify/out" RvoContractCheck \
+      descriptors/vehicle-rvo-v1.pb descriptors/vehicle-common-v1.pb; then
+    pass "RVO descriptor/source/registry contract verified"
+  else
+    fail "RVO contract check failed (schema/registry/reason-code drift)"
+  fi
+else
+  echo "  (protobuf-java not in ~/.m2 — run 'mvn install' first)"
+fi
+
+# ---- 26. CR-012 RVO golden producer + manifest hash (§7.1/§15.4) --------
+step 26 "CR-012 RVO golden producer (five payloads + wire compat + Envelope rewrite)"
+if [ -f "$PB_JAR" ]; then
+  mkdir -p verify/golden/expected verify/out
+  javac -cp "$PB_JAR:iov-cloud-proto-vehicle-common/target/classes:iov-cloud-proto-rvo/target/classes" \
+    -d verify/out verify/RvoReasonCodes.java verify/RvoGoldenProducer.java
+  java -cp "$PB_JAR:iov-cloud-proto-vehicle-common/target/classes:iov-cloud-proto-rvo/target/classes:verify/out" \
+    RvoGoldenProducer
+  pass "CR-012 RVO golden bytes + verify/golden/manifest-cr012.json produced"
+  if [ "$(shasum -a 256 verify/golden/manifest-cr012.json | cut -d' ' -f1)" = \
+       "3bdd9a1e009d92cf16093d0c3297bf9603304098bf86f328e0d3e78abe7cf754" ]; then
+    pass "manifest-cr012.json sha256 == 3bdd9a1e… (source/descriptor/goldens frozen)"
+  else
+    fail "manifest-cr012.json sha256 differs (source/descriptor/golden drift)"
+  fi
+  grep -q '"sha256": "caad7f04b0235502f4b435d163664492339544d3d1428a4979919a55e602f350"' \
+    verify/golden/manifest-cr012.json \
+    && pass "manifest descriptor sha256 == committed descriptors/vehicle-rvo-v1.pb" \
+    || fail "manifest descriptor sha256 differs from committed DescriptorSet"
+  grep -q '"sha256": "314d8c7ca685d0f318899a0fa029eaec81fd7e818e385aa560c5908f821eb27f"' \
+    verify/golden/manifest-cr012.json \
+    && pass "manifest reason-code registry sha256 == verify/rvo-reason-codes.json" \
+    || fail "manifest reason-code registry sha256 differs"
+  shasum -a 256 verify/golden/expected/rvo_*.bin \
+    verify/golden/expected/envelope_rvo_*.bin > /tmp/cr012_golden_checksums.txt
+  grep -q "dbac948844909aec892b57c9cbb8446ddb54bf913854fe558e81cc7f1575d185" /tmp/cr012_golden_checksums.txt \
+    && grep -q "bd5582e069bcb4cd43051e0b383bbdb5b52e7378a8664116c810df5898995cef" /tmp/cr012_golden_checksums.txt \
+    && grep -q "1aaf5b3a51f81a4d57e3de891afb271f1ac069c1c1953b4803d25062f42801b3" /tmp/cr012_golden_checksums.txt \
+    && grep -q "180b859aefae75069ae4a1b17595e250d7f9ccfc84ac7c4e69b62244d7c40d6b" /tmp/cr012_golden_checksums.txt \
+    && pass "CR-012 golden hashes match cr012_extension (request/rewrite/unknown-field)" \
+    || fail "CR-012 golden hashes differ from cr012_extension"
+  # additive-only regression: pre-CR-012 golden bytes must stay byte-identical.
+  shasum -a 256 verify/golden/expected/fota_taskcheck_canonical_v2.bin \
+    verify/golden/expected/envelope_taskcheck.bin \
+    verify/golden/expected/keyprov_request.bin > /tmp/cr012_oldgold.txt
+  grep -q "679262822450fe98bf1b8e542bbf37656cecbe2e9222c61bc0c139e284a7d0b0" /tmp/cr012_oldgold.txt \
+    && grep -q "7f260cefd97ef972f64e8b5ece85fb79286eec9b67c87a74ae993b33d257b2c0" /tmp/cr012_oldgold.txt \
+    && grep -q "964184dd8bd6914dc2f97888baec83335bfeaeb5669c2400b14ec52eac32b055" /tmp/cr012_oldgold.txt \
+    && pass "pre-CR-012 golden bytes unchanged (additive-only)" \
+    || fail "pre-CR-012 golden bytes changed — CR-012 is not additive"
+else
+  echo "  (protobuf-java not in ~/.m2 — run 'mvn install' first)"
+fi
+
+# ---- 27. CR-012 RVO integration reference model (§5/§7.1/§15.2) ---------
+step 27 "CR-012 RVO integration (VAGW rewrite + uplink relay + fail-closed subset)"
+if [ -f "$PB_JAR" ]; then
+  mkdir -p verify/out
+  javac -cp "$PB_JAR:iov-cloud-proto-vehicle-common/target/classes:iov-cloud-proto-rvo/target/classes" \
+    -d verify/out verify/RvoReasonCodes.java verify/RvoIntegrationCheck.java
+  if java -cp "$PB_JAR:iov-cloud-proto-vehicle-common/target/classes:iov-cloud-proto-rvo/target/classes:verify/out" \
+      RvoIntegrationCheck; then
+    pass "RVO integration reference model verified (device_id single-field rewrite, byte relay, fail-closed, reason_code)"
+  else
+    fail "RVO integration reference model diverged"
   fi
 else
   echo "  (protobuf-java not in ~/.m2 — run 'mvn install' first)"

@@ -8,7 +8,7 @@ This repository is the single source of truth (SSOT) for cloud-side Protobuf con
 
 - **Contract SSOT**: Eliminates cross-repo proto copy-paste drift
 - **Federated Ownership**: Domain teams own their payload via CODEOWNERS
-- **Per-Domain Artifacts**: Services depend on domain-specific artifacts (e.g., `proto-vmd`, `proto-vehicle-common`, `proto-fota`, `proto-vagw`), avoiding forced cross-domain upgrades
+- **Per-Domain Artifacts**: Services depend on domain-specific artifacts (e.g., `proto-vmd`, `proto-vehicle-common`, `proto-fota`, `proto-vagw`, `proto-keyprov`, `proto-rvo`), avoiding forced cross-domain upgrades
 - **Compatibility Governance**: CI enforces backward compatibility via `buf lint` + `buf breaking`
 - **Bootstrap & Authority Cutover**: `vehicle.common.v1` / `vehicle.fota.v1` were imported once from the frozen VEH-PROTO snapshot (see `provenance/vehicle-proto-baseline.yaml`). After cutover, PAR-PROTO is the canonical IDL authority; VEH-PROTO consumes released source / DescriptorSet and only pins compatible versions (**one-way: PAR-PROTO → VEH-PROTO**)
 
@@ -27,7 +27,8 @@ iov-cloud-parent-proto/                     # packaging=pom, aggregator + parent
 │   ├── vehicle-common-v1.pb                # Normalized FileDescriptorSet (common)
 │   ├── vehicle-fota-v1.pb                  # Normalized FileDescriptorSet (fota)
 │   ├── vagw-delivery-v1.pb                 # Normalized FileDescriptorSet (vagw cloud-internal)
-│   └── security-keyprov-v1.pb              # Normalized FileDescriptorSet (keyprov security)
+│   ├── security-keyprov-v1.pb              # Normalized FileDescriptorSet (keyprov security)
+│   └── vehicle-rvo-v1.pb                   # Normalized FileDescriptorSet (rvo remote vehicle operation)
 │
 ├── iov-cloud-proto-vmd/                    # artifactId=proto-vmd, package iov.vmd.swinv.v1 (deprecated)
 │   └── src/main/proto/iov/vmd/swinv/v1/software_inventory.proto
@@ -37,8 +38,10 @@ iov-cloud-parent-proto/                     # packaging=pom, aggregator + parent
 │   └── src/main/proto/vehicle/fota/v1/*.proto
 ├── iov-cloud-proto-vagw/                   # artifactId=proto-vagw, package vagw.v1 (cloud-internal)
 │   └── src/main/proto/vagw/v1/delivery.proto
-└── iov-cloud-proto-keyprov/                # artifactId=proto-keyprov, package security.keyprov.v1
-    └── src/main/proto/security/keyprov/v1/key_provisioning.proto
+├── iov-cloud-proto-keyprov/                # artifactId=proto-keyprov, package security.keyprov.v1
+│   └── src/main/proto/security/keyprov/v1/key_provisioning.proto
+└── iov-cloud-proto-rvo/                    # artifactId=proto-rvo, package vehicle.rvo.v1
+    └── src/main/proto/vehicle/rvo/v1/rvo.proto
 ```
 
 ## Modules
@@ -50,6 +53,7 @@ iov-cloud-parent-proto/                     # packaging=pom, aggregator + parent
 | iov-cloud-proto-fota | `proto-fota` | `vehicle.fota.v1` | FOTA contracts (TaskCheck / Consent / DownloadGrant / DownloadProgress / StageResult / InstallPermit / ExecutionEvent / Control / FinalResult / Log / Reconcile / Policy) + CR-005 EcuSoftwareModel / SoftwareUnitVersion / canonicalization-v2 + CR-011 download progress |
 | iov-cloud-proto-vagw | `proto-vagw` | `vagw.v1` | VAGW cloud-internal technical delivery status (`GatewayDeliveryStatus`, topic `iov.vagw.delivery.fota`) — not a vehicle-boundary contract |
 | iov-cloud-proto-keyprov | `proto-keyprov` | `security.keyprov.v1` | V2C initial business key provisioning (`KeyProvisioningRequest`/`Response`/`Ack`/`AckResult`/`Status`) + CR-007 ECDH-ES v1 envelope (`KeyEnvelopeFormat` / `EcdhEsP256EnvelopeParametersV1` / envelopeDigest / KCV); depends on `proto-vehicle-common`; service `security.keyprov`, topics `vehicle/{ecu_uid}/up|down/keyprov` |
+| iov-cloud-proto-rvo | `proto-rvo` | `vehicle.rvo.v1` | Remote vehicle operation payloads (`RemoteOperationRequest`/`Ack`/`Progress`/`Result`, `VehicleStateReport`) + CR-012 typed enums, optional presence, `uint32 reason_code`; depends on `proto-vehicle-common`; service `vehicle.rvo`, `protocol_version=rvo-v1` |
 
 ## Conventions
 
@@ -60,7 +64,7 @@ iov-cloud-parent-proto/                     # packaging=pom, aggregator + parent
 - **Vehicle-cloud-boundary package**: `vehicle.common.v1` / `vehicle.fota.v1` — must NOT be rewritten to `iov.*`
 - **Directory = Package**: e.g., `iov-cloud-proto-fota/src/main/proto/vehicle/fota/v1/`
 - **Cloud-internal package**: `vagw.v1` — `proto-vagw` publishes `vagw.v1.Delivery.GatewayDeliveryStatus` only for `iov.vagw.delivery.fota` (Key=VIN); it MUST NOT wrap/import/duplicate `VehicleMessageEnvelope` or any `vehicle.fota.v1` message and MUST NOT be registered as a vehicle-boundary PayloadType
-- **Dependency**: `proto-fota` → `proto-vehicle-common`; `proto-keyprov` → `proto-vehicle-common`; VAGW → common + `proto-vagw`; IOV-OTA → common + fota. VAGW 对 FOTA 只解析 common Envelope metadata 并原样转发 payload bytes，不得引入 proto-fota 或解析 EcuVersion/SoftwareUnitVersion。OTA→VMD 云内事件不使用 Proto，不归 PAR-PROTO 管理（由 iov-ota-api 与 VMD 共同治理）。
+- **Dependency**: `proto-fota` → `proto-vehicle-common`; `proto-keyprov` → `proto-vehicle-common`; `proto-rvo` → `proto-vehicle-common`; VAGW → common + `proto-vagw` (VAGW SHALL NOT depend on `proto-rvo`: it only parses common metadata and relays RVO payload bytes); IOV-OTA → common + fota; IOV-TSP → common + rvo. VAGW 对 FOTA 只解析 common Envelope metadata 并原样转发 payload bytes，不得引入 proto-fota 或解析 EcuVersion/SoftwareUnitVersion。OTA→VMD 云内事件不使用 Proto，不归 PAR-PROTO 管理（由 iov-ota-api 与 VMD 共同治理）。
 
 ## Bootstrap & Authority Model
 
@@ -111,6 +115,16 @@ iov-cloud-parent-proto/                     # packaging=pom, aggregator + parent
 - 验证：`verify/FotaContractCheck.java`（CR-011 段：package/import、两 message 字段号/名/类型/presence、两枚举名与值、generated Java descriptor == committed DescriptorSet、9 文件 additive-only、optional 三态、无 `progress_percent`/`deny_code`）、`verify/Cr011GoldenProducer.java`（STARTED/PROGRESS/COMPLETED/RESET_OFFSET/unknown enum/unknown field/uint64 high bit + CURRENT/LATE_OBSERVATION/DUPLICATE/CONFLICT/REJECTED 共 12 个 golden bytes 与 `verify/golden/manifest-cr011.json`）、`verify/Cr011SemanticsCheck.java` + `verify/Cr011DenyReasons.java`（138 项断言：高位合法性、幂等、第二唯一键不占用、当前/迟到矩阵、字节单调、Grant 作用域/覆盖/过期、对象边界、完成边界、采样、时间、未知枚举 fail-closed、20 项 deny registry 全覆盖）、`run_verify.sh` 步骤 23/24；`buf lint STANDARD`、`buf breaking WIRE_JSON`、`mvn clean install` 均为硬门禁。
 - 发布与回滚：PAR-PROTO、VEH-PROTO/CGW-FOTA、VAGW、IOV-OTA 使用同一 release-set 一次切换；回滚必须整体恢复上一 release-set（SPEC 设计 §12.2），不得只回滚 Java artifact、只替换车端生成代码、按 VIN 灰度协议或通过私有 JSON/双轨继续写入，已产生的下载进度历史事实不因回滚删除。
 
+## CR-012: RVO 远程车辆操作契约（PAR-PROTO-DSN-CR-012，纯追加）
+
+- 新增独立模块 `iov-cloud-proto-rvo`（`artifactId=proto-rvo`，package `vehicle.rvo.v1`），依赖 `proto-vehicle-common`，以单一 `vehicle/rvo/v1/rvo.proto` 原子发布五类 payload：`RemoteOperationRequest`、`RemoteOperationAck`、`RemoteOperationProgress`、`RemoteOperationResult`、`VehicleStateReport`（另含 4 个目标/状态辅助 message 与 8 个 typed enum）。既有 common/FOTA/Keyprov/VAGW 的 source、DescriptorSet、registry 与 golden 字节零变化。
+- Envelope profile：`service=vehicle.rvo`、`protocol_version=rvo-v1`（完整字符串精确 allowlist）、`payload_type=vehicle.rvo.v1.<MessageName>`（完整名）；`RemoteOperationRequest` = 下行/REQUEST，其余四类 = 上行/EVENT；`correlation_id` 本期不填；`payload` 只承载对应 message 的 serialized bytes，不重复携带 VIN/operationId/expireAt/idempotencyKey/cmdId/schemaVersion。
+- 类型决策：操作/状态使用 Protobuf enum（UNSPECIFIED=0，未知关键枚举业务 fail-closed）；时间统一 `int64 *_ms`（UTC epoch millis）；字段值用 `optional int64 value` 区分无值与 0；温度用 `target_temp_decicelsius`；reason code 用 `uint32`（0=OK，表外数字原值保留，不按码段推断、不静默归零）；optional 缺省不得在编码前自动填充。
+- Registry：`provenance/vehicle-proto-baseline.yaml` 的 `rvo_artifact` / `rvo_payload_registry` / `cr012_extension` 记录 artifact 坐标、source/DescriptorSet/golden manifest/reason registry SHA-256、五类 payload 的 direction/kind/service/protocol_version 与 release-set（PAR-PROTO → VEH-PROTO/TBOX → VAGW → IOV-TSP）；`payload_type_registry.rvo` 精确登记五个完整类型名，不接受短名/通配符/反射兜底。
+- Reason code：`verify/rvo-reason-codes.json` 冻结 18 项闭集（0 OK、1004、2002/2003、3001~3003、4001~4004、5001~5004、9001~9003），重复码值/symbol 与数量偏差直接失败；TSP 受控字符串映射归 IOV-TSP CR-024，不在本仓复制第二套云端业务映射。
+- 验证：`verify/RvoContractCheck.java`（package/Java options/10 message 字段号·类型·presence/8 枚举值/common Envelope 1~16 边界/registry 方向与 reason 闭集）、`verify/RvoGoldenProducer.java`（31 个 golden bytes + `verify/golden/manifest-cr012.json`：五类正常/边界/缺省 presence、逐目标 Ack、三 phase Progress、四类 Result、VehicleStateReport VALID/UNSUPPORTED+absent/UNKNOWN/source_version、optional 三态、unknown field/enum、UNSPECIFIED 拒绝向量、Envelope 空 device_id 与 VAGW 单字段改写对照）、`verify/RvoIntegrationCheck.java`（下行 TSP→VAGW→TBOX、改写后仅 device_id 变化且 payload/unknown 不变、上行 VAGW 原 bytes 透传、payload_type 分派、fail-closed 子集、表外 reason code 保留）、`run_verify.sh` 步骤 25/26/27。
+- 发布与回滚：按同一 release-set 单轨启用，禁止 JSON/Protobuf 双写、自动格式探测、长期双读或按 VIN 私有协议灰度；启用失败关闭远程操作入口或切 STUB 并同步关闭结果消费，已产生的 JSON 下行不得作为 Protobuf bytes 重放；契约回滚恢复完整 release-set。真实 Kafka/EMQX、TBOX-RVO C++、VEH-PROTO C++ 对拍、IOV-TSP 与真车不在本仓验证范围，按未测登记。
+
 ## CR-007: keyprov ECDH-ES v1 信封（兼容增量）
 
 - 以 **纯追加** 方式扩展 `security.keyprov.v1`（PAR-PROTO-DSN-CR-007，字段号 1～9、消息名、package 与 `protocol_version=keyprov-v1` 全部不变）：新增枚举 `KeyEnvelopeFormat`、消息 `EcdhEsP256EnvelopeParametersV1`，并为 `KeyProvisioningRequest` 追加 `supported_envelope_formats=11`、`WrappedKeyItem` 追加 `envelope_digest=10`/`key_check_value=11`/`envelope_format=12`、`KeyImportItemResult` 追加 `envelope_digest=7`/`key_check_value=8`/`envelope_format=9`。
@@ -134,6 +148,7 @@ mvn clean compile -pl iov-cloud-proto-vehicle-common -am
 mvn clean compile -pl iov-cloud-proto-fota -am
 mvn clean compile -pl iov-cloud-proto-vagw -am
 mvn clean compile -pl iov-cloud-proto-keyprov -am
+mvn clean compile -pl iov-cloud-proto-rvo -am
 ```
 
 ## Governance
@@ -146,4 +161,5 @@ mvn clean compile -pl iov-cloud-proto-keyprov -am
   - `iov-cloud-proto-vehicle-common/`: `@vehicle-cloud-platform @vehicle-platform` (breaking/major changes need both approvals)
   - `iov-cloud-proto-fota/`: `@iov-ota @cgw-fota @vehicle-platform` (semantic changes need IOV-OTA + CGW-FOTA approval)
   - `iov-cloud-proto-keyprov/`: `@vehicle-security @vmd-team @vagw-team @tbox-tsp @tbox-sec` (Envelope mapping additionally needs security payload owner + vehicle-common owner)
+  - `iov-cloud-proto-rvo/`: `@iov-tsp` (Envelope mapping/direction changes also need the VAGW/TBOX/VEH-PROTO contract owners)
   - `provenance/`: `@vehicle-cloud-platform`

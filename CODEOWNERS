@@ -26,3 +26,8 @@
 # Envelope mapping requires security payload owner + vehicle-common owner;
 # keyprov field semantics require VMD + VAGW + TBOX-TSP + TBOX-SEC/VEH-PROTO owners.
 /iov-cloud-proto-keyprov/                @vehicle-security @vmd-team @vagw-team @tbox-tsp @tbox-sec
+
+# RVO domain - remote vehicle operation payload (vehicle.rvo.v1)
+# Envelope mapping requires the RVO/TSP contract owner; VAGW/TBOX consume the
+# published source/DescriptorSet without adding a proto-rvo runtime dependency.
+/iov-cloud-proto-rvo/                    @iov-tsp

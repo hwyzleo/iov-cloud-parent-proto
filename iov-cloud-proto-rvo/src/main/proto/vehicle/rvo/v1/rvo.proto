@@ -1,0 +1,190 @@
+syntax = "proto3";
+
+package vehicle.rvo.v1;
+
+option cc_enable_arenas = true;
+option java_multiple_files = true;
+option java_package = "vehicle.rvo.v1";
+option java_outer_classname = "RvoProto";
+
+// =============================================================================
+// vehicle.rvo.v1 - 远程车辆操作（RVO）车云 canonical payload
+//   (PAR-PROTO-REQ-CR-012 / PAR-PROTO-DSN-CR-012, SPEC 设计 §15)
+// =============================================================================
+// SSOT：本文件是 IOV-TSP、EDD-VAGW、TBOX-RVO/TBOX-TSP 之间五类远程车辆操作
+// payload 的唯一 canonical wire 权威来源。VEH-PROTO/TBOX 只能锁版消费本文件发布
+// 的 source bundle / DescriptorSet 生成 C++；TSP/VAGW 只能依赖 Maven artifact，
+// 禁止复制 Proto、手写量产 JSON codec 或维护第二套字段别名。
+//
+// 传输：所有 payload 统一放入 vehicle.common.v1.VehicleMessageEnvelope.payload，
+// payload_type 固定为本文件完整类型名 vehicle.rvo.v1.<MessageName>，
+// Envelope.service 固定为 vehicle.rvo。本文件不定义、不复制 Envelope；
+// 依赖 net.hwyz.iov.cloud.proto:proto-vehicle-common 提供 Envelope。
+//
+// 方向（SPEC 设计 §15.2）：
+//   RemoteOperationRequest    TSP -> VAGW -> TBOX   REQUEST
+//   RemoteOperationAck        TBOX -> VAGW -> TSP   EVENT
+//   RemoteOperationProgress   TBOX -> VAGW -> TSP   EVENT
+//   RemoteOperationResult     TBOX -> VAGW -> TSP   EVENT
+//   VehicleStateReport        TBOX -> VAGW -> TSP   EVENT
+// VAGW 只解析 common Envelope metadata（registry/TTL/身份/Key=vin），
+// 不解析、不重序列化本文件 payload，唯一写操作是下行 device_id 填充。
+//
+// protocol_version：Envelope 字段 3 使用不透明字符串 rvo-v1，消费者按整串
+// allowlist 精确匹配，禁止前缀/数值 major 解析、trim、大小写折叠或 alias。
+//
+// 时间：所有 *_ms 为 UTC epoch milliseconds；非法或缺失时间不得由接收方
+// now() 补造。字段值使用 optional int64 以区分“无值”和数值 0。
+// reason_code 使用 uint32 而非 enum：0 表示 OK，表外数字必须原值保留。
+// =============================================================================
+
+// 远程操作类型；UNSPECIFIED 在业务层 fail-closed，不得默认为任一真实操作。
+enum RemoteOperationType {
+  REMOTE_OPERATION_TYPE_UNSPECIFIED = 0;
+  REMOTE_OPERATION_TYPE_STATE_REFRESH = 1;
+  REMOTE_OPERATION_TYPE_FIND_VEHICLE = 2;
+  REMOTE_OPERATION_TYPE_LOCK = 3;
+  REMOTE_OPERATION_TYPE_UNLOCK = 4;
+  REMOTE_OPERATION_TYPE_WINDOW_OPEN = 5;
+  REMOTE_OPERATION_TYPE_WINDOW_CLOSE = 6;
+  REMOTE_OPERATION_TYPE_CLIMATE_ON = 7;
+  REMOTE_OPERATION_TYPE_CLIMATE_OFF = 8;
+}
+
+// 目标动作；缺省表示该 target 无独立动作（如 LOCK/UNLOCK 的整车目标）。
+enum RemoteTargetAction {
+  REMOTE_TARGET_ACTION_UNSPECIFIED = 0;
+  REMOTE_TARGET_ACTION_OPEN = 1;
+  REMOTE_TARGET_ACTION_CLOSE = 2;
+}
+
+// 寻车方式；仅 FIND_VEHICLE 使用。
+enum FindVehicleMode {
+  FIND_VEHICLE_MODE_UNSPECIFIED = 0;
+  FIND_VEHICLE_MODE_LIGHT_ONLY = 1;
+  FIND_VEHICLE_MODE_HORN_ONLY = 2;
+  FIND_VEHICLE_MODE_LIGHT_AND_HORN = 3;
+}
+
+// 空调分区；仅 CLIMATE_ON 使用。
+enum ClimateZone {
+  CLIMATE_ZONE_UNSPECIFIED = 0;
+  CLIMATE_ZONE_DRIVER = 1;
+  CLIMATE_ZONE_PASSENGER = 2;
+  CLIMATE_ZONE_ALL = 3;
+}
+
+// 逐目标受理状态；UNSPECIFIED 与未知值在业务层 fail-closed。
+enum RemoteOperationAckStatus {
+  REMOTE_OPERATION_ACK_STATUS_UNSPECIFIED = 0;
+  REMOTE_OPERATION_ACK_STATUS_ACCEPTED = 1;
+  REMOTE_OPERATION_ACK_STATUS_REJECTED = 2;
+  REMOTE_OPERATION_ACK_STATUS_DUPLICATE = 3;
+}
+
+// 执行阶段；UNSPECIFIED 与未知值在业务层 fail-closed。
+enum RemoteOperationProgressPhase {
+  REMOTE_OPERATION_PROGRESS_PHASE_UNSPECIFIED = 0;
+  REMOTE_OPERATION_PROGRESS_PHASE_VALIDATING = 1;
+  REMOTE_OPERATION_PROGRESS_PHASE_DISPATCHING = 2;
+  REMOTE_OPERATION_PROGRESS_PHASE_EXECUTING = 3;
+}
+
+// 终态结果；UNSPECIFIED 与未知值在业务层 fail-closed。
+enum RemoteOperationOutcome {
+  REMOTE_OPERATION_OUTCOME_UNSPECIFIED = 0;
+  REMOTE_OPERATION_OUTCOME_SUCCEEDED = 1;
+  REMOTE_OPERATION_OUTCOME_PARTIAL = 2;
+  REMOTE_OPERATION_OUTCOME_FAILED = 3;
+  REMOTE_OPERATION_OUTCOME_UNKNOWN = 4;
+}
+
+// 车辆状态字段质量；UNSPECIFIED 不得替换为 VALID。
+enum VehicleFieldQuality {
+  VEHICLE_FIELD_QUALITY_UNSPECIFIED = 0;
+  VEHICLE_FIELD_QUALITY_VALID = 1;
+  VEHICLE_FIELD_QUALITY_INVALID = 2;
+  VEHICLE_FIELD_QUALITY_UNSUPPORTED = 3;
+  VEHICLE_FIELD_QUALITY_UNKNOWN = 4;
+}
+
+// 操作目标；target_key 由业务字典约束，Proto 层不做 trim/case-fold。
+message RemoteOperationTarget {
+  string target_key = 1;
+  optional RemoteTargetAction action = 2;
+  optional uint32 position_percent = 3;
+}
+
+// 操作参数；按 operation_type 白名单校验，optional 缺省不得在编码前自动填充。
+message RemoteOperationParameters {
+  optional FindVehicleMode mode = 1;
+  optional uint32 duration_seconds = 2;
+  optional uint32 target_temp_decicelsius = 3;
+  optional ClimateZone zone = 4;
+  optional uint32 duration_minutes = 5;
+}
+
+// 逐目标受理明细。
+message RemoteOperationTargetAck {
+  string target_key = 1;
+  RemoteOperationAckStatus ack_status = 2;
+  uint32 reason_code = 3;
+}
+
+// 逐目标执行结果；detail_time_ms 仅在有真实明细时刻时设置。
+message RemoteOperationTargetResult {
+  string target_key = 1;
+  RemoteOperationOutcome outcome = 2;
+  uint32 reason_code = 3;
+  optional uint64 detail_time_ms = 4;
+}
+
+// 车辆状态字段；无有效值时 value absent，不得以 0 冒充。
+message VehicleStateField {
+  string field_code = 1;
+  optional int64 value = 2;
+  VehicleFieldQuality quality = 3;
+  int64 collected_at_ms = 4;
+  optional uint64 source_version = 5;
+}
+
+// 下行操作请求；capability_version 必填，requested_fields 仅 STATE_REFRESH 使用。
+message RemoteOperationRequest {
+  RemoteOperationType operation_type = 1;
+  repeated RemoteOperationTarget targets = 2;
+  RemoteOperationParameters parameters = 3;
+  repeated string requested_fields = 4;
+  string capability_version = 5;
+}
+
+// 上行受理回执；request_id/idempotency_key/expire_at_ms 复用 Envelope。
+message RemoteOperationAck {
+  RemoteOperationAckStatus ack_status = 1;
+  uint32 reason_code = 2;
+  int64 occurred_at_ms = 3;
+  repeated RemoteOperationTargetAck targets = 4;
+}
+
+// 上行执行进度；progress_seq 从 1 开始并在同操作内单调。
+message RemoteOperationProgress {
+  RemoteOperationProgressPhase phase = 1;
+  uint64 progress_seq = 2;
+  int64 occurred_at_ms = 3;
+  repeated RemoteOperationTargetResult targets = 4;
+}
+
+// 上行终态结果；result_seq 首个终态固定 1，终态重放复用原值。
+message RemoteOperationResult {
+  RemoteOperationOutcome outcome = 1;
+  uint32 reason_code = 2;
+  uint64 result_seq = 3;
+  int64 occurred_at_ms = 4;
+  repeated RemoteOperationTargetResult targets = 5;
+  repeated VehicleStateField fields = 6;
+}
+
+// 上行周期车辆状态上报；reported_at_ms 为采集上报时刻。
+message VehicleStateReport {
+  int64 reported_at_ms = 1;
+  repeated VehicleStateField fields = 2;
+}

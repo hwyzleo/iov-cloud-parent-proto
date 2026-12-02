@@ -23,6 +23,7 @@
     <module>iov-cloud-proto-fota</module>
     <module>iov-cloud-proto-vagw</module>
     <module>iov-cloud-proto-keyprov</module>
+    <module>iov-cloud-proto-rvo</module>
   </modules>
 
   <properties>

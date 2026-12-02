@@ -1,0 +1,63 @@
+{
+  "cr": "PAR-PROTO-DSN-CR-012",
+  "contract": "vehicle/rvo/v1/rvo.proto",
+  "package": "vehicle.rvo.v1",
+  "protocol_version": "rvo-v1",
+  "service": "vehicle.rvo",
+  "envelope": "vehicle.common.v1.Envelope.VehicleMessageEnvelope",
+  "release_set": ["PAR-PROTO", "VEH-PROTO/TBOX", "VAGW", "IOV-TSP"],
+  "directions": [
+    {"payload_type": "vehicle.rvo.v1.RemoteOperationRequest", "direction": "DOWNLINK", "message_kind": "REQUEST"},
+    {"payload_type": "vehicle.rvo.v1.RemoteOperationAck", "direction": "UPLINK", "message_kind": "EVENT"},
+    {"payload_type": "vehicle.rvo.v1.RemoteOperationProgress", "direction": "UPLINK", "message_kind": "EVENT"},
+    {"payload_type": "vehicle.rvo.v1.RemoteOperationResult", "direction": "UPLINK", "message_kind": "EVENT"},
+    {"payload_type": "vehicle.rvo.v1.VehicleStateReport", "direction": "UPLINK", "message_kind": "EVENT"}
+  ],
+  "source": {
+    "root": "iov-cloud-proto-rvo/src/main/proto",
+    "files": {"vehicle/rvo/v1/rvo.proto": "b8ad8dea5af77824ba41dd99057336ac55e9dfce5ad11122aed9e8a08da0c8f0"}
+  },
+  "descriptor": {
+    "path": "descriptors/vehicle-rvo-v1.pb",
+    "sha256": "caad7f04b0235502f4b435d163664492339544d3d1428a4979919a55e602f350"
+  },
+  "reason_codes": {
+    "registry": "verify/rvo-reason-codes.json",
+    "count": 18,
+    "sha256": "314d8c7ca685d0f318899a0fa029eaec81fd7e818e385aa560c5908f821eb27f"
+  },
+  "toolchain": {"protoc": "3.25.5", "protobuf_java": "3.25.5", "buf": "1.72.0", "maven": "3.9.14", "jdk": "17"},
+  "golden": [
+    {"file": "rvo_request_state_refresh.bin", "bytes": 40, "sha256": "3059a173db2c5e9c5c03f9c80dc972076d1a9866a61e29af722cb9d0294a0cec"},
+    {"file": "rvo_request_find_vehicle.bin", "bytes": 19, "sha256": "95b848879dbc4b6195619d328695a6a8e7dbe934c8e655206ac83b6d8fc49ac2"},
+    {"file": "rvo_request_lock_flat_targets.bin", "bytes": 52, "sha256": "294066a0e84b38bc08f1ebe95b24653ff79f19c9cc6c3d1fbc3ff2b600950706"},
+    {"file": "rvo_request_window_open_position.bin", "bytes": 38, "sha256": "d7896b882ed40b883fe999aaf98f34f03ec3e2e80435627446371e1c8b0b3a3a"},
+    {"file": "rvo_request_climate_on.bin", "bytes": 22, "sha256": "6e56d0eb1454a5a5e18a5751472365e66882df40013002078061afe6bfce1f95"},
+    {"file": "rvo_request_unspecified.bin", "bytes": 11, "sha256": "624d09f35b16338483824637264df7de0be7a0275795a6d7181c7aa8f74994d1"},
+    {"file": "rvo_request_unknown_enum.bin", "bytes": 13, "sha256": "eb9b6876ae2ee30a926771f82d9b9f8e28f79e84917545d44cecc1c21af2e99e"},
+    {"file": "rvo_request_unknown_field.bin", "bytes": 23, "sha256": "180b859aefae75069ae4a1b17595e250d7f9ccfc84ac7c4e69b62244d7c40d6b"},
+    {"file": "rvo_ack_accepted.bin", "bytes": 30, "sha256": "8ff8b9cc16dbe9f2a288a84cab43783f68d22f2af57a638dd82ac2d92527c773"},
+    {"file": "rvo_ack_rejected_2002.bin", "bytes": 36, "sha256": "8ccf6a20145ec6e860d90137bfafdb74c4a03ce889d6faf706e6a3e3c59dfd2c"},
+    {"file": "rvo_ack_duplicate.bin", "bytes": 30, "sha256": "50f90aba78a354909d61c538c973852d550f8f443ff0a87d25cb3848eba71f2a"},
+    {"file": "rvo_ack_per_target.bin", "bytes": 56, "sha256": "a508de4aebfbf354a3952ede8b63e3721463ba3754fd218372de8693a9900dfb"},
+    {"file": "rvo_progress_validating.bin", "bytes": 30, "sha256": "e19c9bbcc889068dd3ae866113728886398868b223490685edfa04a75e8bf5c6"},
+    {"file": "rvo_progress_dispatching.bin", "bytes": 30, "sha256": "75057ab77e6e50c159398c51482f88e71c9471180838e5cdb30634576591dc8b"},
+    {"file": "rvo_progress_executing.bin", "bytes": 30, "sha256": "fc1166e33fc6e88350bccebdc7142076a479fd3ad4b663e298a35ca9ee0cfa46"},
+    {"file": "rvo_result_succeeded.bin", "bytes": 66, "sha256": "31c59c7dd3c5bdf979daac5825fef13366a4d0035b131e2aeb161885454f4198"},
+    {"file": "rvo_result_partial.bin", "bytes": 60, "sha256": "e49761131141c0cb35da4fed152c01739e0944f0addf9247c3fc2b53994797e8"},
+    {"file": "rvo_result_failed.bin", "bytes": 38, "sha256": "8a68c9783669629d0a1c3b264cf26edc103722991842c938415020662864ddbc"},
+    {"file": "rvo_result_unknown_9002.bin", "bytes": 38, "sha256": "a0380e6ab3e6e1b922e02ba728791fda9fcf6bd32200ea0f63497f4119345981"},
+    {"file": "rvo_state_report_valid.bin", "bytes": 34, "sha256": "314eab19644a1f70a89892bdc592210d7e1a56da55d29a96c0de6d7607781439"},
+    {"file": "rvo_state_report_unsupported_absent.bin", "bytes": 38, "sha256": "b4cfb846253107f37fc23569323252cc59cc64250397b558961014d25180604c"},
+    {"file": "rvo_state_report_unknown.bin", "bytes": 33, "sha256": "84347b0fa57ca843ac612aef702d217b49e27f33e72f3a149ba49f57ef099673"},
+    {"file": "rvo_state_report_source_version.bin", "bytes": 38, "sha256": "0d737ff9b4609c05ae6158297b7e6a67c4e9df5bc03872c60f898564cb485128"},
+    {"file": "rvo_vsf_value_zero.bin", "bytes": 23, "sha256": "140ac9c7644e04dbbfb88e1ab89d4a51dc365f7f72e3fd7e81aa6a80888b01bf"},
+    {"file": "rvo_vsf_value_absent.bin", "bytes": 21, "sha256": "b78327a954587bac48cee5452b579cfc7620e81424a2d40c9f933c97c653b04d"},
+    {"file": "envelope_rvo_request_empty_device_id.bin", "bytes": 157, "sha256": "dbac948844909aec892b57c9cbb8446ddb54bf913854fe558e81cc7f1575d185"},
+    {"file": "envelope_rvo_request_vagw_rewrite.bin", "bytes": 172, "sha256": "bd5582e069bcb4cd43051e0b383bbdb5b52e7378a8664116c810df5898995cef"},
+    {"file": "envelope_rvo_request_unknown_field.bin", "bytes": 160, "sha256": "1446a2a0e77ece428c3b1e6df807f5eb896527ac60bea6b414f2ea18207d7ef0"},
+    {"file": "envelope_rvo_request_unknown_field_rewrite.bin", "bytes": 175, "sha256": "1aaf5b3a51f81a4d57e3de891afb271f1ac069c1c1953b4803d25062f42801b3"},
+    {"file": "envelope_rvo_ack.bin", "bytes": 179, "sha256": "e8656b8c87363d0f8c0afdef952dee661941ab1ffd756f2efb4decebcabe650e"},
+    {"file": "envelope_rvo_state_report.bin", "bytes": 183, "sha256": "7e89c4b843df0934e6892a6b0f3d00bb261593dd0fbefcaf326fc8e5a9e435d9"}
+  ]
+}
