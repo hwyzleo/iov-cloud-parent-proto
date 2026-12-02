@@ -1,0 +1,11 @@
+{
+  "original_message_id": "msg-3001",
+  "correlation_id": "corr-4001",
+  "vin": "LSVAB4187N2188888",
+  "stage": "DOWNLINK_RECEIVED",
+  "outcome": "OUTCOME_ACCEPTED",
+  "reason": "",
+  "retryable": false,
+  "occurred_at_ms": 1723600000000,
+  "gateway_trace_id": "tr-0001"
+}

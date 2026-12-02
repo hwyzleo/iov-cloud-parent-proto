@@ -1,0 +1,49 @@
+{
+  "cr": "PAR-PROTO-DSN-CR-013",
+  "contract": "vagw/v1/delivery.proto",
+  "package": "vagw.v1",
+  "semantic_type": "vagw.v1.GatewayDeliveryStatus",
+  "artifact": "net.hwyz.iov.cloud.proto:proto-vagw:0.0.1-SNAPSHOT",
+  "field_1_presence": "proto3_optional",
+  "release_set": ["PAR-PROTO", "VAGW", "IOV-OTA", "IOV-TSP"],
+  "profiles": {
+    "registry": "verify/vagw-delivery-profiles.json",
+    "profile_count": 2,
+    "sha256": "794a2a308ede95281f7b1df117686c2a60eaf5070ae49ff40b6c25db42d6a0af"
+  },
+  "source": {
+    "path": "iov-cloud-proto-vagw/src/main/proto/vagw/v1/delivery.proto",
+    "sha256": "bcb0f74dcd3ba0b5b333dbf2f565ad4862b6ce24a0461f8b72c6c4ed902e7015",
+    "previous_sha256": "d954d4661bf9d284a367eb01117550154368c5c91e90466158d82b43724b76db"
+  },
+  "descriptor": {
+    "path": "descriptors/vagw-delivery-v1.pb",
+    "sha256": "e480c19407b5a95b405a16e34533b1c270bf4a374bb82e876f3dcac2d406af0d",
+    "previous_sha256": "556e3a3d3916e65ce03e392440911d5d01ae899d61777cd8a7b8e84679c913d7"
+  },
+  "toolchain": {"protoc": "3.25.5", "protobuf_java": "3.25.5", "buf": "1.72.0", "maven": "3.9.14", "jdk": "17"},
+  "golden": [
+    {"file": "vagw_delivery_accepted.bin", "bytes": 67, "sha256": "5b9ef11433994784b57ec5a8bd363d9504bf024ea8677d83e686b607030e826d", "note": "pre-CR-013 bytes unchanged"},
+    {"file": "vagw_delivery_rejected.bin", "bytes": 76, "sha256": "f849e265cf9544e8a22ba3f03ddde1e3c9efedea7ef9cd4c97fe375efb265ebf", "note": "pre-CR-013 bytes unchanged"},
+    {"file": "vagw_delivery_unknown.bin", "bytes": 88, "sha256": "60a26ffaf9cd593eab5bfaa87b9f8b4414c1208eb4900971fe7df53a1c966ab0", "note": "pre-CR-013 bytes unchanged"},
+    {"file": "vagw_delivery_unknown_field.bin", "bytes": 71, "sha256": "43019706519566e127e2e87bc1dca00aad6ebab5d148ee3b15bdd5ac404a3ea9", "note": "pre-CR-013 bytes unchanged"},
+    {"file": "vagw_delivery_unknown_enum.bin", "bytes": 68, "sha256": "15180d9051806bb8f7cf3977cd61e7ff1fe274c970780b0ea864ba8f6c9bb08b", "note": "pre-CR-013 bytes unchanged"},
+    {"file": "vagw_delivery_absent_id.bin", "bytes": 39, "sha256": "e1a6ade0033292374f34919bd1d834b39b0af2b2fe957ddb2adb69e19dc310c4", "note": "field 1 absent (hasOriginalMessageId=false)"},
+    {"file": "vagw_delivery_empty_id.bin", "bytes": 41, "sha256": "942757427a6392c2238d7c9e6f5d77fe5248ef40d90915299abed65dd44f2f12", "note": "field 1 explicit empty (hasOriginalMessageId=true)"}
+  ],
+  "json_fixtures": {
+    "root": "verify/vagw-delivery-json",
+    "checksums": "verify/vagw-delivery-json/SHA256SUMS",
+    "checksums_sha256": "951e7a0edb1405f8d73bc069a2b93907fdc9fdaeb8483dc57a03af5f18153f57",
+    "positive": 6,
+    "negative": 14
+  },
+  "tested_scope": "PAR-PROTO repo contract / registry / JSON fixtures / golden gates only",
+  "not_tested": [
+    "real VAGW RVO JSON producer",
+    "real IOV-TSP Kafka consumer",
+    "real IOV-OTA FOTA binary regression",
+    "real cross-repo release-set and non-SNAPSHOT release",
+    "real vehicle E2E"
+  ]
+}

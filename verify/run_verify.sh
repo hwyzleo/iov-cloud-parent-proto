@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# run_verify.sh — PAR-PROTO-DSN-CR-002..012 verification harness
+# run_verify.sh — PAR-PROTO-DSN-CR-002..013 verification harness
 #
 # Reproduces the release gates runnable here:
 #   1. Maven reactor build (Java generation)            — gate 5 (Java)
@@ -11,7 +11,8 @@
 #   5. Descriptor determinism (regenerate + compare)     — gate 3 (incl. ota)
 #   6. PayloadType registry ↔ descriptor full-name        — gate 8
 #   7. Java golden producer (reference bytes)             — cross-language contract
-#   8. VAGW contract check + golden producer (CR-003)     — gates 2/3, acc. #1/#2/#3
+#   8. VAGW contract check + golden producer (CR-003/CR-013) — gates 2/3,
+#      acc. #1/#2/#3; field-1 absent vs explicit empty presence vectors
 #   9. CR-005 fota contract (old fields intact + additions + tri-state + compat)
 #   10. canonicalization-v2 test vectors (bundle + invariants)  — §10.3
 #   11. swinv deprecated + VAGW dep tree + raw Envelope bytes unchanged — §10.1.5/§10.4
@@ -57,6 +58,13 @@
 #  27. CR-012 RVO integration reference model (TSP->VAGW->TBOX downlink, device_id
 #        single-field rewrite, uplink byte-for-byte relay, payload fail-closed subset,
 #        out-of-registry reason_code preservation)         - CR-012 §5/§7.1, §15.2
+#  28. CR-013 VAGW delivery profile registry (two explicit transport profiles, exact
+#        stage vocabulary, conditional original_message_id presence, single JSON
+#        extension, FOTA/RVO reference validators, EX-01 tolerance)
+#                                                          - CR-013 §4.3/§4.4, §16
+#  29. CR-013 RVO JSON fixtures (6 positive / 14 negative incl. missing/empty id,
+#        FOTA-only stage, prefix variant, forbidden non-Proto keys; SHA256SUMS
+#        pinned)                                             - CR-013 §4.4/§7, §16.3
 #   (buf breaking runs in CI against the previous release tag — first release
 #    establishes an empty baseline and is documented in provenance.)
 #
@@ -68,7 +76,7 @@ ROOT=$(pwd)
 PB_JAR="${HOME}/.m2/repository/com/google/protobuf/protobuf-java/3.25.5/protobuf-java-3.25.5.jar"
 FAILURES=0
 
-step()  { echo; echo "━━━ [$1/27] $2 ━━━"; }
+step()  { echo; echo "━━━ [$1/29] $2 ━━━"; }
 fail()  { echo "  ✗ $1"; FAILURES=$((FAILURES+1)); }
 pass()  { echo "  ✓ $1"; }
 
@@ -179,13 +187,19 @@ grep -q "b8ad8dea5af77824ba41dd99057336ac55e9dfce5ad11122aed9e8a08da0c8f0" /tmp/
 grep -q "caad7f04b0235502f4b435d163664492339544d3d1428a4979919a55e602f350" /tmp/cr012_checksums.txt && pass "vehicle-rvo-v1.pb sha256 matches rvo_artifact" || fail "vehicle-rvo-v1.pb sha256 mismatch"
 grep -q "3bdd9a1e009d92cf16093d0c3297bf9603304098bf86f328e0d3e78abe7cf754" /tmp/cr012_checksums.txt && pass "manifest-cr012.json sha256 matches cr012_extension" || fail "manifest-cr012.json sha256 mismatch"
 grep -q "314d8c7ca685d0f318899a0fa029eaec81fd7e818e385aa560c5908f821eb27f" /tmp/cr012_checksums.txt && pass "rvo-reason-codes.json sha256 matches cr012_extension" || fail "rvo-reason-codes.json sha256 mismatch"
-# ---- CR-003: vagw source + descriptor (cloud_artifacts section) -----------
+# ---- CR-003/CR-013: vagw source + descriptor (cloud_artifacts section) ----
+# CR-013 makes field 1 proto3_optional and adds the delivery profile registry:
+# source/descriptor hashes move (presence metadata), pre-CR-013 golden bytes do not.
 shasum -a 256 \
   iov-cloud-proto-vagw/src/main/proto/vagw/v1/delivery.proto \
   descriptors/vagw-delivery-v1.pb \
+  verify/vagw-delivery-profiles.json \
+  verify/golden/manifest-cr013.json \
   > /tmp/cr003_checksums.txt
-grep -q "d954d4661bf9d284a367eb01117550154368c5c91e90466158d82b43724b76db" /tmp/cr003_checksums.txt && pass "vagw source sha256 matches manifest" || fail "vagw source sha256 mismatch"
-grep -q "556e3a3d3916e65ce03e392440911d5d01ae899d61777cd8a7b8e84679c913d7" /tmp/cr003_checksums.txt && pass "vagw descriptor sha256 matches manifest" || fail "vagw descriptor sha256 mismatch"
+grep -q "bcb0f74dcd3ba0b5b333dbf2f565ad4862b6ce24a0461f8b72c6c4ed902e7015" /tmp/cr003_checksums.txt && pass "vagw source sha256 matches cr013_extension" || fail "vagw source sha256 mismatch"
+grep -q "e480c19407b5a95b405a16e34533b1c270bf4a374bb82e876f3dcac2d406af0d" /tmp/cr003_checksums.txt && pass "vagw descriptor sha256 matches cr013_extension" || fail "vagw descriptor sha256 mismatch"
+grep -q "794a2a308ede95281f7b1df117686c2a60eaf5070ae49ff40b6c25db42d6a0af" /tmp/cr003_checksums.txt && pass "vagw-delivery-profiles.json sha256 matches cr013_extension" || fail "vagw-delivery-profiles.json sha256 mismatch"
+grep -q "270239c406c1d19c6f53704d041e44a06f1a2a5b2228b0a0f5dfe9b8ef5838ae" /tmp/cr003_checksums.txt && pass "manifest-cr013.json sha256 matches cr013_extension" || fail "manifest-cr013.json sha256 mismatch"
 # ---- CR-005: canonical-v2 vector bundle ----------------------------------
 shasum -a 256 verify/inventory-canonical-v2/vectors.yaml \
   > /tmp/cr005_checksums.txt
@@ -278,8 +292,8 @@ else
   echo "  (protobuf-java not in ~/.m2 — run 'mvn install' first)"
 fi
 
-# ---- 8. VAGW contract check + golden producer (CR-003) --------------------
-step 8 "VAGW contract + golden (gate 2/3, acceptance #1/#2/#3)"
+# ---- 8. VAGW contract check + golden producer (CR-003/CR-013) -------------
+step 8 "VAGW contract + golden (gate 2/3, acceptance #1/#2/#3; CR-013 presence)"
 if [ -f "$PB_JAR" ]; then
   mkdir -p verify/out
   javac -cp "$PB_JAR:iov-cloud-proto-vagw/target/classes" -d verify/out verify/VagwContractCheck.java
@@ -288,8 +302,36 @@ if [ -f "$PB_JAR" ]; then
   mkdir -p verify/golden/expected verify/out
   javac -cp "$PB_JAR:iov-cloud-proto-vagw/target/classes" -d verify/out verify/VagwGoldenProducer.java
   java -cp "$PB_JAR:iov-cloud-proto-vagw/target/classes:verify/out" VagwGoldenProducer
-  pass "vagw golden reference bytes produced (accepted / rejected / unknown / unknown_field / unknown_enum)"
+  pass "vagw golden reference bytes produced (accepted / rejected / unknown / unknown_field / unknown_enum / absent_id / empty_id)"
   shasum -a 256 verify/golden/expected/vagw_delivery_*.bin
+  # CR-013: the five pre-CR-013 FOTA vectors MUST stay byte/hash identical.
+  shasum -a 256 \
+    verify/golden/expected/vagw_delivery_accepted.bin \
+    verify/golden/expected/vagw_delivery_rejected.bin \
+    verify/golden/expected/vagw_delivery_unknown.bin \
+    verify/golden/expected/vagw_delivery_unknown_field.bin \
+    verify/golden/expected/vagw_delivery_unknown_enum.bin \
+    > /tmp/cr013_oldgold.txt
+  if grep -q "5b9ef11433994784b57ec5a8bd363d9504bf024ea8677d83e686b607030e826d" /tmp/cr013_oldgold.txt \
+    && grep -q "f849e265cf9544e8a22ba3f03ddde1e3c9efedea7ef9cd4c97fe375efb265ebf" /tmp/cr013_oldgold.txt \
+    && grep -q "60a26ffaf9cd593eab5bfaa87b9f8b4414c1208eb4900971fe7df53a1c966ab0" /tmp/cr013_oldgold.txt \
+    && grep -q "43019706519566e127e2e87bc1dca00aad6ebab5d148ee3b15bdd5ac404a3ea9" /tmp/cr013_oldgold.txt \
+    && grep -q "15180d9051806bb8f7cf3977cd61e7ff1fe274c970780b0ea864ba8f6c9bb08b" /tmp/cr013_oldgold.txt; then
+    pass "pre-CR-013 FOTA golden bytes unchanged (field 1 set -> optional is wire-stable)"
+  else
+    fail "pre-CR-013 FOTA golden bytes changed"
+  fi
+  # CR-013: absent vs explicit empty are different wire values.
+  shasum -a 256 \
+    verify/golden/expected/vagw_delivery_absent_id.bin \
+    verify/golden/expected/vagw_delivery_empty_id.bin \
+    > /tmp/cr013_presence.txt
+  if grep -q "e1a6ade0033292374f34919bd1d834b39b0af2b2fe957ddb2adb69e19dc310c4" /tmp/cr013_presence.txt \
+    && grep -q "942757427a6392c2238d7c9e6f5d77fe5248ef40d90915299abed65dd44f2f12" /tmp/cr013_presence.txt; then
+    pass "field 1 presence vectors stable (absent != explicit empty)"
+  else
+    fail "field 1 presence vectors diverged"
+  fi
 else
   echo "  (protobuf-java not in ~/.m2 — run 'mvn install' first)"
 fi
@@ -691,6 +733,42 @@ if [ -f "$PB_JAR" ]; then
   else
     fail "RVO integration reference model diverged"
   fi
+else
+  echo "  (protobuf-java not in ~/.m2 — run 'mvn install' first)"
+fi
+
+# ---- 28. CR-013 VAGW delivery profile registry (§4.3/§4.4/§16) ----------
+step 28 "CR-013 VAGW delivery profiles (registry + descriptor cross-check + FOTA/RVO validator)"
+if [ -f "$PB_JAR" ]; then
+  mkdir -p verify/out
+  javac -cp "$PB_JAR:iov-cloud-proto-vagw/target/classes" -d verify/out \
+    verify/Json.java verify/VagwDeliveryProfile.java verify/VagwDeliveryProfileCheck.java
+  if java -cp "$PB_JAR:iov-cloud-proto-vagw/target/classes:verify/out" \
+      VagwDeliveryProfileCheck verify/vagw-delivery-profiles.json descriptors/vagw-delivery-v1.pb; then
+    pass "delivery profile registry verified (fota/rvo stages, conditional presence, EX-01)"
+  else
+    fail "delivery profile registry diverged"
+  fi
+else
+  echo "  (protobuf-java not in ~/.m2 — run 'mvn install' first)"
+fi
+
+# ---- 29. CR-013 RVO JSON fixtures (§4.4/§7/§16.3) ----------------------
+step 29 "CR-013 RVO JSON fixtures (6 positive / 14 negative, SHA256SUMS pinned)"
+if [ -f "$PB_JAR" ]; then
+  mkdir -p verify/out
+  javac -cp "$PB_JAR:iov-cloud-proto-vagw/target/classes" -d verify/out \
+    verify/Json.java verify/VagwDeliveryProfile.java verify/VagwDeliveryJsonCheck.java
+  if java -cp "$PB_JAR:iov-cloud-proto-vagw/target/classes:verify/out" \
+      VagwDeliveryJsonCheck verify/vagw-delivery-json; then
+    pass "RVO JSON fixtures verified (stage / presence / EX-01 / forbidden keys)"
+  else
+    fail "RVO JSON fixtures diverged"
+  fi
+  shasum -a 256 verify/vagw-delivery-json/SHA256SUMS > /tmp/cr013_fixtures.txt
+  grep -q "951e7a0edb1405f8d73bc069a2b93907fdc9fdaeb8483dc57a03af5f18153f57" /tmp/cr013_fixtures.txt \
+    && pass "RVO JSON fixture SHA256SUMS matches cr013_extension" \
+    || fail "RVO JSON fixture SHA256SUMS mismatch"
 else
   echo "  (protobuf-java not in ~/.m2 — run 'mvn install' first)"
 fi

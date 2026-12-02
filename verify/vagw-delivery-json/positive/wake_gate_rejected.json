@@ -1,0 +1,11 @@
+{
+  "original_message_id": "msg-3002",
+  "correlation_id": "corr-4002",
+  "vin": "LSVAB4187N2188888",
+  "stage": "WAKE_GATE",
+  "outcome": "OUTCOME_REJECTED",
+  "reason": "VEHICLE_OFFLINE",
+  "retryable": true,
+  "retry_after_ms": 30000,
+  "occurred_at_ms": 1723600000000
+}

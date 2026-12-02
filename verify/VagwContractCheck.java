@@ -7,15 +7,17 @@ import java.util.Map;
 import vagw.v1.Delivery;
 
 /**
- * VAGW contract check (PAR-PROTO-DSN-CR-003 §9 acceptance #1/#3 / §6 gate 3).
+ * VAGW contract check (PAR-PROTO-DSN-CR-003 §9 acceptance #1/#3 / §6 gate 3;
+ * field-1 presence per PAR-PROTO-DSN-CR-013 §4.1/§16.2).
  *
  * Validates against the committed normalized DescriptorSet
  * (descriptors/vagw-delivery-v1.pb) and the generated Java classes:
  *   - file vagw/v1/delivery.proto, package vagw.v1, message GatewayDeliveryStatus
  *   - field numbers 1..9 with exact names/types (wire stability)
- *   - optional presence (proto3_optional) on fields 2 and 8
+ *   - optional presence (proto3_optional) on fields 1, 2 and 8
  *   - enum Outcome values 0..3 with exact names incl. ENUM_VALUE_PREFIX
  *   - generated Java outer class vagw.v1.Delivery + message + enum resolution
+ *   - field 1 absent vs explicit empty (hasOriginalMessageId) distinction
  *   - unknown-field and unknown-enum preservation round-trip (byte stability)
  */
 public class VagwContractCheck {
@@ -51,7 +53,7 @@ public class VagwContractCheck {
       byNumber.put(f.getNumber(), f);
     }
     int[][] expected = {
-      {1, DescriptorProtos.FieldDescriptorProto.Type.TYPE_STRING_VALUE, 0},
+      {1, DescriptorProtos.FieldDescriptorProto.Type.TYPE_STRING_VALUE, 1}, // proto3_optional
       {2, DescriptorProtos.FieldDescriptorProto.Type.TYPE_STRING_VALUE, 1}, // proto3_optional
       {3, DescriptorProtos.FieldDescriptorProto.Type.TYPE_STRING_VALUE, 0},
       {4, DescriptorProtos.FieldDescriptorProto.Type.TYPE_STRING_VALUE, 0},
@@ -84,6 +86,9 @@ public class VagwContractCheck {
     DescriptorProtos.FieldDescriptorProto outcome = byNumber.get(5);
     check("field #5 outcome references .vagw.v1.Outcome",
         outcome != null && outcome.getTypeName().equals(".vagw.v1.Outcome"));
+    check("field #1 carries a synthetic proto3 optional oneof (field #3 does not)",
+        byNumber.get(1) != null && byNumber.get(1).hasOneofIndex()
+            && byNumber.get(3) != null && !byNumber.get(3).hasOneofIndex());
 
     if (file.getEnumTypeCount() != 1 || !file.getEnumType(0).getName().equals("Outcome")) {
       fail("enum Outcome not found");
@@ -121,6 +126,22 @@ public class VagwContractCheck {
     check("generated enum resolves",
         genEnum.getFullName().equals("vagw.v1.Outcome")
             && genEnum.toProto().equals(outcomeEnum));
+
+    // ---- Field 1 presence: absent is NOT explicit empty ------------------------------
+    // (PAR-PROTO-DSN-CR-013 §4.1/§16.2: consumers must use hasOriginalMessageId();
+    // getOriginalMessageId() returns "" for both absent and explicit empty.)
+    Delivery.GatewayDeliveryStatus absentId = Delivery.GatewayDeliveryStatus.newBuilder()
+        .setVin("VIN-X").setStage("WAKE_GATE")
+        .setOutcome(Delivery.Outcome.OUTCOME_ACCEPTED)
+        .setRetryable(false).setOccurredAtMs(1L).build();
+    Delivery.GatewayDeliveryStatus emptyId = absentId.toBuilder()
+        .setOriginalMessageId("").build();
+    check("field #1 absent: hasOriginalMessageId()=false, getter empty",
+        !absentId.hasOriginalMessageId() && absentId.getOriginalMessageId().isEmpty());
+    check("field #1 explicit empty: hasOriginalMessageId()=true, getter empty",
+        emptyId.hasOriginalMessageId() && emptyId.getOriginalMessageId().isEmpty());
+    check("field #1 absent vs explicit empty differ on the wire",
+        !java.util.Arrays.equals(absentId.toByteArray(), emptyId.toByteArray()));
 
     // ---- Unknown-field / unknown-enum preservation round-trip -----------------------
     Delivery.GatewayDeliveryStatus base = Delivery.GatewayDeliveryStatus.newBuilder()

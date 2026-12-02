@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "semantic_type": "vagw.v1.GatewayDeliveryStatus",
+  "profiles": {
+    "fota": {
+      "topic": "iov.vagw.delivery.fota",
+      "encoding": "PROTOBUF",
+      "kafka_key": "VIN",
+      "producer": "VAGW",
+      "consumer": "IOV-OTA",
+      "allowed_stages": ["DOWNLINK_RECEIVED", "MQTT_PUBLISHED"],
+      "original_message_id": "REQUIRED_NON_EMPTY"
+    },
+    "rvo": {
+      "topic": "vagw.rvo.delivery",
+      "encoding": "JSON",
+      "kafka_key": "VIN",
+      "producer": "VAGW",
+      "consumer": "IOV-TSP",
+      "allowed_stages": ["DOWNLINK_RECEIVED", "WAKE_GATE", "SESSION_RECOVERY"],
+      "original_message_id": {
+        "required_non_empty_stages": ["DOWNLINK_RECEIVED"],
+        "absent_allowed_stages": ["WAKE_GATE", "SESSION_RECOVERY"]
+      },
+      "json_extensions": ["gateway_trace_id"]
+    }
+  }
+}

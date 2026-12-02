@@ -8,14 +8,20 @@ import java.nio.file.Paths;
 import vagw.v1.Delivery;
 
 /**
- * VAGW golden producer (PAR-PROTO-DSN-CR-003 §9 acceptance #2).
+ * VAGW golden producer (PAR-PROTO-DSN-CR-003 §9 acceptance #2; presence vectors
+ * per PAR-PROTO-DSN-CR-013 §7.1/§16.2).
  *
  * Produces canonical reference serialization bytes for
  * vagw.v1.Delivery.GatewayDeliveryStatus, covering the contract matrix:
  *   - Outcome tri-state: OUTCOME_ACCEPTED / OUTCOME_REJECTED / OUTCOME_UNKNOWN
  *   - optional correlation_id: absent / present
  *   - optional retry_after_ms: absent / present
+ *   - field 1 presence: absent (RVO WAKE_GATE/SESSION_RECOVERY) vs explicit empty
  *   - unknown-field and unknown-enum preservation (acceptance #3)
+ *
+ * The five pre-CR-013 vectors set original_message_id, so making field 1 optional
+ * MUST NOT change their bytes or SHA-256. The two added vectors pin the
+ * absent/empty distinction that FOTA consumers and RVO JSON producers rely on.
  *
  * VAGW and IOV-OTA consume the SAME proto-vagw artifact (no local proto copy,
  * no field alias, no JSON fallback), so cross-service byte consistency is
@@ -81,6 +87,25 @@ public class VagwGoldenProducer {
         .build();
     write(outDir.resolve("vagw_delivery_unknown_enum.bin"), withUnknownEnum.toByteArray());
 
+    // ---- Field 1 presence vectors (CR-013 §7.1): absent vs explicit empty ----------
+    // RVO WAKE_GATE / SESSION_RECOVERY carry no downlink id: the key is omitted and
+    // the binary field is absent (NOT an explicit empty string).
+    Delivery.GatewayDeliveryStatus absentId = Delivery.GatewayDeliveryStatus.newBuilder()
+        .setVin("LSVAB4187N2188888")
+        .setStage("WAKE_GATE")
+        .setOutcome(Delivery.Outcome.OUTCOME_ACCEPTED)
+        .setReason("")
+        .setRetryable(false)
+        .setOccurredAtMs(1723600003000L)
+        .build();
+    write(outDir.resolve("vagw_delivery_absent_id.bin"), absentId.toByteArray());
+
+    // Explicit empty is a DIFFERENT wire value and never encodes absent.
+    Delivery.GatewayDeliveryStatus emptyId = absentId.toBuilder()
+        .setOriginalMessageId("")
+        .build();
+    write(outDir.resolve("vagw_delivery_empty_id.bin"), emptyId.toByteArray());
+
     System.out.println("[java] vagw golden files written:");
     System.out.println("  accepted:  " + accepted.toByteArray().length + " bytes"
         + " (correlationId=" + accepted.hasCorrelationId()
@@ -93,6 +118,10 @@ public class VagwGoldenProducer {
         + ", retryAfterMs=" + unknown.hasRetryAfterMs() + ")");
     System.out.println("  unknown-field: " + withUnknownField.toByteArray().length + " bytes");
     System.out.println("  unknown-enum:  " + withUnknownEnum.toByteArray().length + " bytes");
+    System.out.println("  absent-id:  " + absentId.toByteArray().length + " bytes"
+        + " (hasOriginalMessageId=" + absentId.hasOriginalMessageId() + ")");
+    System.out.println("  empty-id:   " + emptyId.toByteArray().length + " bytes"
+        + " (hasOriginalMessageId=" + emptyId.hasOriginalMessageId() + ")");
   }
 
   private static void write(Path p, byte[] data) throws Exception {

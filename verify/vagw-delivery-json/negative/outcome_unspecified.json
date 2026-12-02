@@ -1,0 +1,7 @@
+{
+  "vin": "LSVAB4187N2188888",
+  "stage": "WAKE_GATE",
+  "outcome": "OUTCOME_UNSPECIFIED",
+  "retryable": false,
+  "occurred_at_ms": 1723600000000
+}

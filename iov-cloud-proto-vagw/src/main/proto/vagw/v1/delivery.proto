@@ -3,34 +3,53 @@ syntax = "proto3";
 package vagw.v1;
 
 // =============================================================================
-// vagw.v1 delivery - VAGW 云内技术投递状态 (EDD-VAGW-DSN-CR-006 / PAR-PROTO-DSN-CR-003)
+// vagw.v1 delivery - VAGW 云内技术投递状态
+// (EDD-VAGW-DSN-CR-006 / PAR-PROTO-DSN-CR-003 / PAR-PROTO-DSN-CR-013)
 // =============================================================================
-// 本文件是 VAGW 云内跨服务技术契约（SSOT），非车云边界 Envelope、非 FOTA 业务消息。
-//   * 由 VAGW 在不可投递时生产到 iov.vagw.delivery.fota，IOV-OTA 消费；Key = VIN。
-//   * 只进入 iov.vagw.delivery.fota，不得进入 iov.vagw.up/down.fota 或 vehicle.* Topic。
-//   * 不 import / 复制 / 重新发布 VehicleMessageEnvelope、MessageKind、TraceContext
-//     或任何 vehicle.fota.v1 消息；不注册为 vehicle.fota.v1.<MessageName> PayloadType。
-// 字段号 1–9、枚举值 0–3 自首个 release 起稳定；删除或改名后必须 reserved，不得复用。
+// 本文件是 VAGW 云内跨服务技术契约的字段结构 SSOT（非车云边界 Envelope、非 FOTA
+// / RVO 业务消息）。Topic、stage 词表、条件 presence 与 JSON 扩展的机器可读 SSOT 是
+// verify/vagw-delivery-profiles.json（PAR-PROTO-DSN-CR-013 §4.3 / SPEC 设计 §16.4）；
+// 本文件不重复定义该词表，也不定义 VAGW DeliveryReason 或 RVO 车端数字 reason code。
+//
+// 两个显式传输 profile（同一语义，不创建第二套 message）：
+//   * FOTA profile: VAGW -> IOV-OTA, Topic iov.vagw.delivery.fota, Key = VIN,
+//     Value = serialized Protobuf binary; stage ∈ {DOWNLINK_RECEIVED, MQTT_PUBLISHED};
+//     original_message_id 在所有登记 stage 均 present + 非空。
+//   * RVO  profile: VAGW -> IOV-TSP, Topic vagw.rvo.delivery, Key = VIN,
+//     Value = UTF-8 JSON object (snake_case keys, epoch millis);
+//     stage ∈ {DOWNLINK_RECEIVED, WAKE_GATE, SESSION_RECOVERY};
+//     DOWNLINK_RECEIVED 必须 present + 非空，WAKE_GATE / SESSION_RECOVERY 无对应下行 ID
+//     时必须 absent（省略 JSON 键）；唯一非 Proto JSON 扩展为可选 gateway_trace_id。
+//
+// 不得进入 iov.vagw.up/down.fota 或 vehicle.* Topic；不 import / 复制 / 重新发布
+// VehicleMessageEnvelope、MessageKind、TraceContext 或任何 vehicle.fota.v1 /
+// vehicle.rvo.v1 消息；不注册为 vehicle.fota.v1.<MessageName> 或
+// vehicle.rvo.v1.<MessageName> PayloadType。
+// 字段号 1-9、枚举值 0-3 自首个 release 起稳定；删除或改名后必须 reserved，不得复用。
 // optional presence 必须在 Java 生成、DescriptorSet 与兼容测试中保留。
 // =============================================================================
 
-// 技术投递状态（VAGW 云内跨服务契约，非车云边界、非 FOTA 业务消息）。
-// 由 VAGW 在不可投递时生产到 iov.vagw.delivery.fota，IOV-OTA 消费；不进入 iov.vagw.up/down.fota。
+// 技术投递状态（VAGW 云内跨服务契约，非车云边界、非 FOTA/RVO 业务消息）。
+// FOTA binary profile 与 RVO JSON profile 共用本 message，消费者各自按同版 registry 校验。
 message GatewayDeliveryStatus {
-  string original_message_id = 1;   // 原 FOTA 传输消息 message_id
-  optional string correlation_id = 2;
-  string vin = 3;                   // 敏感标识，仅协议承载，不进日志原文
-  string stage = 4;                 // 技术阶段，如 DOWNLINK_RECEIVED / MQTT_PUBLISHED
-  Outcome outcome = 5;
-  string reason = 6;                // 如 VEHICLE_OFFLINE / VIN_UNBOUND / MESSAGE_EXPIRED / MQTT_PUBLISH_FAILED
+  // 原下行 message_id。FOTA 所有 stage 必须 present + 非空；RVO DOWNLINK_RECEIVED 必须
+  // present + 非空，WAKE_GATE / SESSION_RECOVERY 无对应下行 ID 时必须 absent 并省略 JSON 键。
+  // 不得用空串模拟 absent，也不得用 wake_request_id / operationId 顶替。
+  // Java 必须用 hasOriginalMessageId() 区分 absent 与显式 empty。
+  optional string original_message_id = 1;
+  optional string correlation_id = 2;   // request/operation 关联；不得被 gateway_trace_id 替代
+  string vin = 3;                       // 敏感标识，仅协议承载，不进日志原文
+  string stage = 4;                     // 技术阶段；合法集合按 profile registry，禁止前缀/通配匹配
+  Outcome outcome = 5;                  // RVO JSON 只输出 ACCEPTED/REJECTED/UNKNOWN
+  string reason = 6;                    // RVO JSON: REJECTED 必填；不输出 TSP 三值 rejectReason
   bool retryable = 7;
   optional int64 retry_after_ms = 8;
-  int64 occurred_at_ms = 9;
+  int64 occurred_at_ms = 9;             // UTC epoch millis
 }
 
 enum Outcome {
   OUTCOME_UNSPECIFIED = 0;
-  OUTCOME_ACCEPTED = 1;   // 仅表示 VAGW/MQTT 技术接管，不表示 FOTA 业务成功
+  OUTCOME_ACCEPTED = 1;   // 仅表示 VAGW/MQTT 技术接管，不表示 FOTA/RVO 业务成功
   OUTCOME_REJECTED = 2;
   OUTCOME_UNKNOWN = 3;
 }

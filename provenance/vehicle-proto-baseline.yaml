@@ -137,14 +137,29 @@ cloud_artifacts:
     module: iov-cloud-proto-vagw
     coordinates: net.hwyz.iov.cloud.proto:proto-vagw:0.0.1-SNAPSHOT
     proto_file: vagw/v1/delivery.proto
-    proto_sha256: d954d4661bf9d284a367eb01117550154368c5c91e90466158d82b43724b76db
+    # PAR-PROTO-DSN-CR-013: field 1 -> proto3_optional (wire-compatible, presence
+    # metadata changed). Historical CR-003 values are preserved in
+    # cr013_extension.previous_source_sha256 / previous_descriptor_sha256.
+    proto_sha256: bcb0f74dcd3ba0b5b333dbf2f565ad4862b6ce24a0461f8b72c6c4ed902e7015
     descriptor_set: descriptors/vagw-delivery-v1.pb
-    descriptor_sha256: 556e3a3d3916e65ce03e392440911d5d01ae899d61777cd8a7b8e84679c913d7
+    descriptor_sha256: e480c19407b5a95b405a16e34533b1c270bf4a374bb82e876f3dcac2d406af0d
+    # FOTA binary profile (the RVO JSON profile is registered in the profile
+    # registry below; this section keeps only the FOTA artifact coordinates).
     topic: iov.vagw.delivery.fota
     kafka_key: VIN
     producer: VAGW
     consumer: IOV-OTA
     runtime_dependency: protobuf-java
+    # PAR-PROTO-DSN-CR-013 §4.3/§16.4: Topic, encoding, Key, producer/consumer,
+    # stage vocabulary, conditional presence and the only JSON extension are
+    # owned by the machine-readable registry. This manifest records path, count
+    # and SHA-256 only and never duplicates the profile semantics.
+    delivery_profiles:
+      registry: verify/vagw-delivery-profiles.json
+      registry_sha256: 794a2a308ede95281f7b1df117686c2a60eaf5070ae49ff40b6c25db42d6a0af
+      schema_version: 1
+      profile_count: 2
+      semantic_type: vagw.v1.GatewayDeliveryStatus
     # Java-produced regression reference bytes (VAGW/IOV-OTA consume the SAME
     # artifact; cross-service byte consistency is by construction).
     golden_reference:
@@ -166,6 +181,13 @@ cloud_artifacts:
         vagw_delivery_unknown_enum.bin:
           sha256: 15180d9051806bb8f7cf3977cd61e7ff1fe274c970780b0ea864ba8f6c9bb08b
           bytes: 68
+        # PAR-PROTO-DSN-CR-013 field-1 presence vectors (absent vs explicit empty).
+        vagw_delivery_absent_id.bin:
+          sha256: e1a6ade0033292374f34919bd1d834b39b0af2b2fe957ddb2adb69e19dc310c4
+          bytes: 39
+        vagw_delivery_empty_id.bin:
+          sha256: 942757427a6392c2238d7c9e6f5d77fe5248ef40d90915299abed65dd44f2f12
+          bytes: 41
 
 # ---- Vehicle-cloud security artifact (PAR-PROTO-DSN-CR-006) ---------------
 # Independent security section for proto-keyprov (security.keyprov.v1). This
@@ -654,6 +676,43 @@ cr012_extension:
       envelope_rvo_request_unknown_field_rewrite.bin: { sha256: 1aaf5b3a51f81a4d57e3de891afb271f1ac069c1c1953b4803d25062f42801b3, bytes: 175 }
       envelope_rvo_ack.bin: { sha256: e8656b8c87363d0f8c0afdef952dee661941ab1ffd756f2efb4decebcabe650e, bytes: 179 }
       envelope_rvo_state_report.bin: { sha256: 7e89c4b843df0934e6892a6b0f3d00bb261593dd0fbefcaf326fc8e5a9e435d9, bytes: 183 }
+
+# ---- CR-013 VAGW delivery profiles (SPEC 设计 §16) -------------------------
+# PAR-PROTO-DSN-CR-013 changes ONLY field 1 presence and adds the profile
+# registry + RVO JSON fixtures. No second message, no field 10, no new artifact:
+# release_manifest still lists proto-vagw as the single delivery artifact and
+# proto-rvo-delivery is never created. The pre-CR-013 FOTA golden bytes are
+# unchanged (hashes above stay identical).
+cr013_extension:
+  semantic_type: vagw.v1.GatewayDeliveryStatus
+  field_1_presence: proto3_optional
+  proto_sha256: bcb0f74dcd3ba0b5b333dbf2f565ad4862b6ce24a0461f8b72c6c4ed902e7015
+  previous_source_sha256: d954d4661bf9d284a367eb01117550154368c5c91e90466158d82b43724b76db
+  descriptor_sha256: e480c19407b5a95b405a16e34533b1c270bf4a374bb82e876f3dcac2d406af0d
+  previous_descriptor_sha256: 556e3a3d3916e65ce03e392440911d5d01ae899d61777cd8a7b8e84679c913d7
+  profile_registry: verify/vagw-delivery-profiles.json
+  profile_registry_sha256: 794a2a308ede95281f7b1df117686c2a60eaf5070ae49ff40b6c25db42d6a0af
+  profile_count: 2
+  json_fixture_root: verify/vagw-delivery-json/
+  json_fixture_checksums: verify/vagw-delivery-json/SHA256SUMS
+  json_fixture_checksums_sha256: 951e7a0edb1405f8d73bc069a2b93907fdc9fdaeb8483dc57a03af5f18153f57
+  json_fixture_count: {positive: 6, negative: 14}
+  contract_check: verify/VagwContractCheck.java
+  profile_check: verify/VagwDeliveryProfileCheck.java
+  fixture_check: verify/VagwDeliveryJsonCheck.java
+  reference_validator: verify/VagwDeliveryProfile.java
+  golden_producer: verify/VagwGoldenProducer.java
+  golden_manifest: verify/golden/manifest-cr013.json
+  golden_manifest_sha256: 270239c406c1d19c6f53704d041e44a06f1a2a5b2228b0a0f5dfe9b8ef5838ae
+  # The RVO JSON profile stays a cloud-internal technical fact: it is NOT a
+  # vehicle.rvo.v1 PayloadType and VAGW still does not depend on proto-rvo.
+  payload_type_registry_impact: none
+  rvo_reason_code_registry_impact: none
+  # Consumer tolerance MUST be deployed before new facts are produced.
+  release_order: TSP tolerant read -> publish matching proto-vagw + registry hash -> VAGW locked producer + real Kafka interop -> enable new stage; IOV-OTA FOTA regression
+  rollback: stop WAKE_GATE/SESSION_RECOVERY production first; restore matching proto-vagw/profile/VAGW/TSP release-set; keep produced facts; no empty-string rewrite; no JSON/Protobuf dual-write
+  tested_scope: PAR-PROTO repo contract / registry / fixtures / golden gates only
+  not_tested: [real VAGW RVO JSON producer, real IOV-TSP Kafka consumer, real IOV-OTA FOTA regression, real cross-repo release-set, real vehicle E2E]
 
 # ---- Release manifest (PAR-PROTO-DSN-CR-005 §9) ----------------------------
 release_manifest:

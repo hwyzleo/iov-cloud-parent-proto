@@ -1,0 +1,8 @@
+{
+  "original_message_id": "msg-3001",
+  "vin": "LSVAB4187N2188888",
+  "stage": "MQTT_PUBLISHED",
+  "outcome": "OUTCOME_ACCEPTED",
+  "retryable": false,
+  "occurred_at_ms": 1723600000000
+}

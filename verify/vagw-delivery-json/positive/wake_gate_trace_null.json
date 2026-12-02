@@ -1,0 +1,9 @@
+{
+  "vin": "LSVAB4187N2188888",
+  "stage": "WAKE_GATE",
+  "outcome": "OUTCOME_UNKNOWN",
+  "reason": "WAKE_RESULT_UNKNOWN",
+  "retryable": true,
+  "occurred_at_ms": 1723600000000,
+  "gateway_trace_id": null
+}
