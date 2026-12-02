@@ -4,7 +4,7 @@ package vagw.v1;
 
 // =============================================================================
 // vagw.v1 delivery - VAGW 云内技术投递状态
-// (EDD-VAGW-DSN-CR-006 / PAR-PROTO-DSN-CR-003 / PAR-PROTO-DSN-CR-013)
+// (EDD-VAGW-DSN-CR-006 / PAR-PROTO-DSN-CR-003 / PAR-PROTO-DSN-CR-013 / CR-014)
 // =============================================================================
 // 本文件是 VAGW 云内跨服务技术契约的字段结构 SSOT（非车云边界 Envelope、非 FOTA
 // / RVO 业务消息）。Topic、stage 词表、条件 presence 与 JSON 扩展的机器可读 SSOT 是
@@ -12,7 +12,7 @@ package vagw.v1;
 // 本文件不重复定义该词表，也不定义 VAGW DeliveryReason 或 RVO 车端数字 reason code。
 //
 // 两个显式传输 profile（同一语义，不创建第二套 message）：
-//   * FOTA profile: VAGW -> IOV-OTA, Topic iov.vagw.delivery.fota, Key = VIN,
+//   * FOTA profile: VAGW -> IOV-OTA, Topic vagw.fota.delivery, Key = VIN,
 //     Value = serialized Protobuf binary; stage ∈ {DOWNLINK_RECEIVED, MQTT_PUBLISHED};
 //     original_message_id 在所有登记 stage 均 present + 非空。
 //   * RVO  profile: VAGW -> IOV-TSP, Topic vagw.rvo.delivery, Key = VIN,

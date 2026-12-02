@@ -3,7 +3,7 @@
   "semantic_type": "vagw.v1.GatewayDeliveryStatus",
   "profiles": {
     "fota": {
-      "topic": "iov.vagw.delivery.fota",
+      "topic": "vagw.fota.delivery",
       "encoding": "PROTOBUF",
       "kafka_key": "VIN",
       "producer": "VAGW",

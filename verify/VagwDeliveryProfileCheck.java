@@ -12,7 +12,8 @@ import java.util.regex.Pattern;
 import vagw.v1.Delivery;
 
 /**
- * VAGW delivery profile gate (PAR-PROTO-DSN-CR-013 §4.3/§4.4/§7, SPEC 设计 §16).
+ * VAGW delivery profile gate (PAR-PROTO-DSN-CR-013 §4.3/§4.4/§7,
+ * PAR-PROTO-DSN-CR-014 §7, SPEC 设计 §16).
  *
  * Verifies:
  *   1. verify/vagw-delivery-profiles.json structure: schema_version, semantic
@@ -78,8 +79,13 @@ public class VagwDeliveryProfileCheck {
         fota.keySet().equals(new LinkedHashSet<>(List.of(
             "topic", "encoding", "kafka_key", "producer", "consumer",
             "allowed_stages", "original_message_id"))));
-    check("fota topic = iov.vagw.delivery.fota",
+    check("fota topic = vagw.fota.delivery",
         VagwDeliveryProfile.TOPIC_FOTA.equals(fota.get("topic")));
+    // PAR-PROTO-DSN-CR-014 §7 gate 1: the retired CR-003/CR-013 value must never
+    // come back; no alias, prefix match or dual registration is permitted.
+    check("fota topic is not the retired iov.vagw.delivery.fota",
+        !VagwDeliveryProfile.TOPIC_FOTA_RETIRED.equals(fota.get("topic"))
+            && !VagwDeliveryProfile.TOPIC_FOTA_RETIRED.equals(VagwDeliveryProfile.TOPIC_FOTA));
     check("fota encoding = PROTOBUF", "PROTOBUF".equals(fota.get("encoding")));
     check("fota kafka_key = VIN", "VIN".equals(fota.get("kafka_key")));
     check("fota producer/consumer = VAGW/IOV-OTA",

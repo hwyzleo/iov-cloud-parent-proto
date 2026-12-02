@@ -13,8 +13,8 @@ import vagw.v1.Delivery;
 
 /**
  * Machine-readable VAGW delivery profile registry (PAR-PROTO-DSN-CR-013 §4.3 /
- * SPEC 设计 §16.4) plus the reference profile validator used by the repository
- * gates and the RVO JSON fixtures.
+ * PAR-PROTO-DSN-CR-014 §4 / SPEC 设计 §16.4) plus the reference profile
+ * validator used by the repository gates and the RVO JSON fixtures.
  *
  * The registry is the SSOT for Topic, encoding, Key, producer/consumer, the
  * exact stage vocabulary, the conditional presence of original_message_id and
@@ -32,7 +32,10 @@ final class VagwDeliveryProfile {
   static final String FOTA = "fota";
   static final String RVO = "rvo";
 
-  static final String TOPIC_FOTA = "iov.vagw.delivery.fota";
+  // PAR-PROTO-DSN-CR-014: corrected to the Topic already in production use by
+  // EDD-VAGW-DSN-CR-008. The retired value must never be re-registered.
+  static final String TOPIC_FOTA = "vagw.fota.delivery";
+  static final String TOPIC_FOTA_RETIRED = "iov.vagw.delivery.fota";
   static final String TOPIC_RVO = "vagw.rvo.delivery";
   static final String EXTENSION_GATEWAY_TRACE_ID = "gateway_trace_id";
 

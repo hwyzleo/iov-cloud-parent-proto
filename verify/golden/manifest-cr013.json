@@ -1,5 +1,6 @@
 {
   "cr": "PAR-PROTO-DSN-CR-013",
+  "cr014_correction": "FOTA profile registry topic corrected to vagw.fota.delivery; descriptor/wire schema, field 1..9 presence and all golden bytes unchanged",
   "contract": "vagw/v1/delivery.proto",
   "package": "vagw.v1",
   "semantic_type": "vagw.v1.GatewayDeliveryStatus",
@@ -9,11 +10,11 @@
   "profiles": {
     "registry": "verify/vagw-delivery-profiles.json",
     "profile_count": 2,
-    "sha256": "794a2a308ede95281f7b1df117686c2a60eaf5070ae49ff40b6c25db42d6a0af"
+    "sha256": "aa8900336ed4313a6172af000a3b0e43008f005bd2efb947a2be86639a3f6c1d"
   },
   "source": {
     "path": "iov-cloud-proto-vagw/src/main/proto/vagw/v1/delivery.proto",
-    "sha256": "bcb0f74dcd3ba0b5b333dbf2f565ad4862b6ce24a0461f8b72c6c4ed902e7015",
+    "sha256": "06625f9b85ca056efe29a30ef076bc5b61d641808d5d97283727f3d3fa84e161",
     "previous_sha256": "d954d4661bf9d284a367eb01117550154368c5c91e90466158d82b43724b76db"
   },
   "descriptor": {

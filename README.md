@@ -54,7 +54,7 @@ iov-cloud-parent-proto/                     # packaging=pom, aggregator + parent
 | iov-cloud-proto-vmd | `proto-vmd` | `iov.vmd.swinv.v1` | VMD domain - Software Inventory Report (deprecated, CR-005; 替代: FOTA inventory + OTA→VMD cloud event) |
 | iov-cloud-proto-vehicle-common | `proto-vehicle-common` | `vehicle.common.v1` | Vehicle Cloud Boundary Envelope (`VehicleMessageEnvelope`, fields 1–16, payload=10) |
 | iov-cloud-proto-fota | `proto-fota` | `vehicle.fota.v1` | FOTA contracts (TaskCheck / Consent / DownloadGrant / DownloadProgress / StageResult / InstallPermit / ExecutionEvent / Control / FinalResult / Log / Reconcile / Policy) + CR-005 EcuSoftwareModel / SoftwareUnitVersion / canonicalization-v2 + CR-011 download progress |
-| iov-cloud-proto-vagw | `proto-vagw` | `vagw.v1` | VAGW cloud-internal technical delivery status (`GatewayDeliveryStatus`) with two explicit transport profiles: FOTA binary `iov.vagw.delivery.fota` (VAGW→IOV-OTA) and RVO JSON `vagw.rvo.delivery` (VAGW→IOV-TSP) — never a vehicle-boundary contract |
+| iov-cloud-proto-vagw | `proto-vagw` | `vagw.v1` | VAGW cloud-internal technical delivery status (`GatewayDeliveryStatus`) with two explicit transport profiles: FOTA binary `vagw.fota.delivery` (VAGW→IOV-OTA) and RVO JSON `vagw.rvo.delivery` (VAGW→IOV-TSP) — never a vehicle-boundary contract |
 | iov-cloud-proto-keyprov | `proto-keyprov` | `security.keyprov.v1` | V2C initial business key provisioning (`KeyProvisioningRequest`/`Response`/`Ack`/`AckResult`/`Status`) + CR-007 ECDH-ES v1 envelope (`KeyEnvelopeFormat` / `EcdhEsP256EnvelopeParametersV1` / envelopeDigest / KCV); depends on `proto-vehicle-common`; service `security.keyprov`, topics `vehicle/{ecu_uid}/up|down/keyprov` |
 | iov-cloud-proto-rvo | `proto-rvo` | `vehicle.rvo.v1` | Remote vehicle operation payloads (`RemoteOperationRequest`/`Ack`/`Progress`/`Result`, `VehicleStateReport`) + CR-012 typed enums, optional presence, `uint32 reason_code`; depends on `proto-vehicle-common`; service `vehicle.rvo`, `protocol_version=rvo-v1` |
 
@@ -66,7 +66,7 @@ iov-cloud-parent-proto/                     # packaging=pom, aggregator + parent
 - **Cloud-internal package**: `iov.<domain>.<service>.v<major>` (e.g., vmd)
 - **Vehicle-cloud-boundary package**: `vehicle.common.v1` / `vehicle.fota.v1` — must NOT be rewritten to `iov.*`
 - **Directory = Package**: e.g., `iov-cloud-proto-fota/src/main/proto/vehicle/fota/v1/`
-- **Cloud-internal package**: `vagw.v1` — `proto-vagw` publishes `vagw.v1.Delivery.GatewayDeliveryStatus` with two explicit transport profiles: FOTA binary `iov.vagw.delivery.fota` (Key=VIN, VAGW→IOV-OTA) and RVO UTF-8 JSON `vagw.rvo.delivery` (Key=VIN, VAGW→IOV-TSP); Topic/stage/conditional presence/JSON extension are owned by `verify/vagw-delivery-profiles.json`. It MUST NOT wrap/import/duplicate `VehicleMessageEnvelope`, any `vehicle.fota.v1` message or any `vehicle.rvo.v1` message and MUST NOT be registered as a vehicle-boundary PayloadType (CR-013)
+- **Cloud-internal package**: `vagw.v1` — `proto-vagw` publishes `vagw.v1.Delivery.GatewayDeliveryStatus` with two explicit transport profiles: FOTA binary `vagw.fota.delivery` (Key=VIN, VAGW→IOV-OTA) and RVO UTF-8 JSON `vagw.rvo.delivery` (Key=VIN, VAGW→IOV-TSP); Topic/stage/conditional presence/JSON extension are owned by `verify/vagw-delivery-profiles.json`. It MUST NOT wrap/import/duplicate `VehicleMessageEnvelope`, any `vehicle.fota.v1` message or any `vehicle.rvo.v1` message and MUST NOT be registered as a vehicle-boundary PayloadType (CR-013, FOTA Topic corrected by CR-014)
 - **Dependency**: `proto-fota` → `proto-vehicle-common`; `proto-keyprov` → `proto-vehicle-common`; `proto-rvo` → `proto-vehicle-common`; VAGW → common + `proto-vagw` (VAGW SHALL NOT depend on `proto-rvo`: it only parses common metadata and relays RVO payload bytes); IOV-OTA → common + fota; IOV-TSP → common + rvo. VAGW 对 FOTA 只解析 common Envelope metadata 并原样转发 payload bytes，不得引入 proto-fota 或解析 EcuVersion/SoftwareUnitVersion。OTA→VMD 云内事件不使用 Proto，不归 PAR-PROTO 管理（由 iov-ota-api 与 VMD 共同治理）。
 
 ## Bootstrap & Authority Model
@@ -130,13 +130,21 @@ iov-cloud-parent-proto/                     # packaging=pom, aggregator + parent
 
 ## CR-013: VAGW 双传输 profile（PAR-PROTO-DSN-CR-013）
 
-- 同一 `vagw.v1.GatewayDeliveryStatus` 语义暴露两个显式传输 profile：FOTA binary（`iov.vagw.delivery.fota`，Key=VIN，VAGW→IOV-OTA，stage ∈ `DOWNLINK_RECEIVED`/`MQTT_PUBLISHED`）与 RVO UTF-8 JSON（`vagw.rvo.delivery`，Key=VIN，VAGW→IOV-TSP，stage ∈ `DOWNLINK_RECEIVED`/`WAKE_GATE`/`SESSION_RECOVERY`，snake_case + epoch millis）。不创建第二套 message，不新增 `proto-rvo-delivery`，RVO profile 不进入 PayloadType registry，VAGW 仍不依赖 proto-rvo。
+- 同一 `vagw.v1.GatewayDeliveryStatus` 语义暴露两个显式传输 profile：FOTA binary（`vagw.fota.delivery`，Key=VIN，VAGW→IOV-OTA，stage ∈ `DOWNLINK_RECEIVED`/`MQTT_PUBLISHED`）与 RVO UTF-8 JSON（`vagw.rvo.delivery`，Key=VIN，VAGW→IOV-TSP，stage ∈ `DOWNLINK_RECEIVED`/`WAKE_GATE`/`SESSION_RECOVERY`，snake_case + epoch millis）。不创建第二套 message，不新增 `proto-rvo-delivery`，RVO profile 不进入 PayloadType registry，VAGW 仍不依赖 proto-rvo。
 - IDL 变更：`optional string original_message_id = 1`（字段号/类型/wire type 不变，presence 元数据与 DescriptorSet/Java API 变化）；字段 2～9 与 Outcome 0～3 不变，不新增字段 10。既有已设置字段 1 的 FOTA golden bytes 与 SHA-256 保持不变。
 - 条件 presence：FOTA 所有登记 stage 必须 present+非空；RVO `DOWNLINK_RECEIVED` 必须 present+非空，`WAKE_GATE`/`SESSION_RECOVERY` 无下行 ID 时 absent 并省略 JSON 键。空串永不模拟 absent，Java 必须用 `hasOriginalMessageId()` 判断。
 - 机器可读 SSOT：`verify/vagw-delivery-profiles.json`（`schema_version=1`、两个 profile、精确 stage、条件 presence、唯一非 Proto 扩展 `gateway_trace_id`）；`delivery.proto` 仍是字段结构 SSOT，provenance 只登记 registry 路径/数量/SHA-256。新增 stage/profile/扩展必须新 CR 与同版 registry，禁止通配、前缀匹配或按名称推导。
 - EX-01：`gateway_trace_id` 本期仅登记为 RVO JSON-only 可选扩展（V-021-01R 后续决定正式化或删除）；缺键/null/未知字符串均容忍，且不得参与 outcome/reason/retryable、关联、幂等、指标或业务判定。除该扩展外不得出现其它非 Proto 键（含 `technicalStatus`、三值 `rejectReason`、车端 reasonCode、payload/Envelope 原文）。
 - 验证：`verify/VagwContractCheck.java`（字段 1 proto3_optional + absent/empty presence + 字段 2～9/Outcome/unknown wire 回归）、`verify/VagwDeliveryProfileCheck.java`（registry 结构 + DescriptorSet 交叉校验 + FOTA/RVO 参考校验器 + EX-01 容忍）、`verify/VagwDeliveryJsonCheck.java`（6 正例 / 14 负例 fixtures + `SHA256SUMS`）、`verify/VagwGoldenProducer.java`（原 5 个 FOTA 向量零变化 + `vagw_delivery_absent_id.bin`/`vagw_delivery_empty_id.bin`）、`verify/golden/manifest-cr013.json`、`run_verify.sh` 步骤 8/28/29。
 - 发布与回滚：先部署 IOV-TSP 容忍读取（新 stage、absent、EX-01），再发布同版 proto-vagw + registry hash 并由 VAGW 锁版完成生产端测试与真实 Kafka 联调后才启用新 stage；IOV-OTA 完成 FOTA 回归。回滚先停止 `WAKE_GATE`/`SESSION_RECOVERY` 生产，再恢复匹配的 proto-vagw/profile/VAGW/TSP release-set，保留已产生事实，不改写空串、不删除历史、不引入 JSON/Protobuf 双写。真实 VAGW 生产、IOV-TSP 消费、IOV-OTA 回归与跨仓 release-set 不在本仓验证范围，按未测登记。
+
+## CR-014: FOTA delivery Topic 登记纠错（PAR-PROTO-DSN-CR-014）
+
+- 仅纠正 `vagw.v1.GatewayDeliveryStatus` FOTA profile 的登记 Topic：`iov.vagw.delivery.fota` → `vagw.fota.delivery`，对齐 EDD-VAGW-DSN-CR-008 与生产端既有契约。不新增第二条通道，不改 RVO profile、`schema_version`、`semantic_type`、stage 词表、条件 presence 或 EX-01。
+- 兼容策略：单值修正，不设 alias、不前缀匹配、不新旧双写双读；旧值已废止，`VagwDeliveryProfileCheck` 显式断言 FOTA Topic 不等于旧值。
+- Wire 零变化：`delivery.proto` 仅改注释 Topic，字段 1～9、Outcome 0～3、presence 与序列化 bytes 不变；DescriptorSet 确定性重建后字节相同（`e480c194…`），7 个 FOTA golden（含 CR-013 presence 向量）SHA-256 全部不变。
+- 同源同步与 hash：`verify/vagw-delivery-profiles.json`、`VagwDeliveryProfile.java`、`VagwDeliveryProfileCheck.java`、README、proto-vagw POM 描述、`delivery.proto` 注释，以及 `verify/golden/manifest-cr013.json`、`provenance/vehicle-proto-baseline.yaml`（`cloud_artifacts` + `cr014_extension`）与 `run_verify.sh` 期望值按实测重算。
+- 未测登记：真实 VAGW Producer / IOV-OTA Consumer 的 Kafka 互联未执行，仓内 registry 契约与门禁通过不等于跨端 E2E。
 
 ## CR-007: keyprov ECDH-ES v1 信封（兼容增量）
 

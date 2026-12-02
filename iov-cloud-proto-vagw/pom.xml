@@ -14,7 +14,7 @@
   <artifactId>proto-vagw</artifactId>
   <version>0.0.1-SNAPSHOT</version>
   <name>Proto VAGW</name>
-  <description>VAGW cloud-internal technical delivery status contract - vagw.v1.GatewayDeliveryStatus (topic iov.vagw.delivery.fota)</description>
+  <description>VAGW cloud-internal technical delivery status contract - vagw.v1.GatewayDeliveryStatus (topic vagw.fota.delivery)</description>
 
   <dependencies>
     <dependency>
